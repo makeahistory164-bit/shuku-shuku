@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "SHUKU SHUKU",
+    "slug": "shuku-shuku",
+    "scheme": "shuku-shuku",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/generated/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.shukushuku.app"
+    },
+    "android": {
+      "package": "com.shukushuku.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#17141d",
+        "foregroundImage": "./assets/generated/adaptive-icon.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/generated/favicon.png",
+      "bundler": "metro"
+    },
+    "splash": {
+      "image": "./assets/generated/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#17141d"
+    },
+    "experiments": {
+      "typedRoutes": true
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite"
+    ]
+  }
+}
