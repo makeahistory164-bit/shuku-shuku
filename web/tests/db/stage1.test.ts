@@ -41,12 +41,28 @@ describe("薪のCRUD", () => {
     await expect(create("薪", 4)).rejects.toThrow("invalid_weight");
   });
 
-  it("1日4件目は拒否する。完了済みも数える", async () => {
-    const first = await create("1", 1);
-    await create("2", 1);
-    await create("3", 1);
-    await complete(first.id);
-    await expect(create("4", 1)).rejects.toThrow("task_limit");
+  it("未完了は5本まで。1本終えると次を置ける", async () => {
+    const tasks = [];
+    for (let i = 1; i <= 5; i += 1) tasks.push(await create(String(i), 2));
+    await expect(create("6", 2)).rejects.toThrow("pending_limit");
+    await complete(tasks[0].id);
+    await expect(create("6", 2)).resolves.toMatchObject({ title: "6" });
+  });
+
+  it("元に戻すときも未完了5本を超えない", async () => {
+    const tasks = [];
+    for (let i = 1; i <= 5; i += 1) tasks.push(await create(String(i), 2));
+    const row = (await today()).tasks[0] as Task & { weight: number; completed_at: string | null; sort_order: number; created_at: string };
+    await rpc(ALICE, "public.delete_task($1)", [row.id]);
+    await create("代わり", 2);
+    await expect(
+      rpc(ALICE, "public.restore_task($1, $2, $3, $4, $5, $6, $7, $8)", [row.id, row.title, row.weight, row.status, row.assigned_date, row.completed_at, row.sort_order, row.created_at]),
+    ).rejects.toThrow("pending_limit");
+  });
+
+  it("その日の薪は完了済みを含めて20本まで", async () => {
+    for (let i = 1; i <= 20; i += 1) await complete((await create(String(i), 2)).id);
+    await expect(create("21", 2)).rejects.toThrow("task_limit");
   });
 
   it("削除するとサーバーから消える", async () => {

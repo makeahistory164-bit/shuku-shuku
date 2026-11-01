@@ -1,6 +1,10 @@
 import type { FireState } from "@/lib/tasks";
 
-export const MAX_TASKS_PER_DAY = 3;
+export const MAX_TASKS_PER_DAY = 20;
+// 未完了がこの本数になったら、まず終わらせるよう静かに案内する
+export const PENDING_NUDGE_COUNT = 3;
+// 未完了がこの本数になったら、1本終えるまで追加できない
+export const MAX_PENDING_TASKS = 5;
 export const TASK_TITLE_MAX_LENGTH = 60;
 
 export const FIRE_STATE_LABEL: Record<FireState, string> = {
@@ -12,7 +16,8 @@ export const FIRE_STATE_LABEL: Record<FireState, string> = {
 
 const ERROR_MESSAGE: Record<string, string> = {
   invalid_title: "薪の名前を1〜60文字に整えてください。",
-  task_limit: "今日の薪は3本まで。",
+  task_limit: "今日の薪は20本まで。",
+  pending_limit: "いまの薪は5本です。1本終えると、次の薪を置けます。",
   task_not_found: "この薪は見つかりませんでした。表示を更新します。",
   not_authenticated: "ログインし直してください。",
 };

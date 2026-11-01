@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TaskForm } from "@/components/TaskForm";
-import { errorMessage, FIRE_STATE_LABEL, MAX_TASKS_PER_DAY } from "@/lib/labels";
+import {
+  errorMessage,
+  FIRE_STATE_LABEL,
+  MAX_PENDING_TASKS,
+  MAX_TASKS_PER_DAY,
+  PENDING_NUDGE_COUNT,
+} from "@/lib/labels";
 import { createTaskApi, type Task, type TaskApi, type Today } from "@/lib/tasks";
 import styles from "./TodayPanel.module.css";
 
@@ -109,7 +115,10 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
     );
   }
 
-  const canAdd = today.tasks.length < MAX_TASKS_PER_DAY;
+  const pendingCount = today.tasks.filter((task) => task.status === "pending").length;
+  const reachedDailyLimit = today.tasks.length >= MAX_TASKS_PER_DAY;
+  const reachedPendingLimit = pendingCount >= MAX_PENDING_TASKS;
+  const canAdd = !reachedDailyLimit && !reachedPendingLimit;
 
   return (
     <section className={styles.panel}>
@@ -120,9 +129,7 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
         </div>
         <div>
           <dt>完了した薪</dt>
-          <dd>
-            {today.completed_count} / {MAX_TASKS_PER_DAY}
-          </dd>
+          <dd>{today.completed_count}本</dd>
         </div>
       </dl>
 
@@ -196,15 +203,25 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
         </div>
       ) : null}
 
+      {reachedDailyLimit ? (
+        <p className={styles.nudge}>今日の薪は{MAX_TASKS_PER_DAY}本まで。</p>
+      ) : reachedPendingLimit ? (
+        <p className={styles.nudge}>
+          いまの薪は{pendingCount}本です。1本終えると、次の薪を置けます。
+        </p>
+      ) : pendingCount >= PENDING_NUDGE_COUNT ? (
+        <p className={styles.nudge}>
+          いまの薪は{pendingCount}本です。まずはこの{pendingCount}本を火にくべましょう。
+        </p>
+      ) : null}
+
       {canAdd ? (
         <TaskForm
           submitLabel="薪を置く"
           disabled={busy}
           onSubmit={(title) => run(() => api.createTask(title))}
         />
-      ) : (
-        <p className={styles.muted}>今日の薪は3本まで。</p>
-      )}
+      ) : null}
     </section>
   );
 }
