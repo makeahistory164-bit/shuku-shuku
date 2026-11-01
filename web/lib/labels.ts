@@ -24,6 +24,8 @@ const ERROR_MESSAGE: Record<string, string> = {
   banned_nickname: "この名前は使えません。別の名前をお試しください。",
   invalid_report_target: "この人は通報できません。",
   leave_not_cancellable: "退会の取り消し期限を過ぎました。",
+  invalid_invite: "この招待リンクは使えません。期限切れか、すでに使われた可能性があります。",
+  already_left: "退会の手続き中です。焚き火へ戻るには、トップページから取り消してください。",
   task_not_found: "この薪は見つかりませんでした。表示を更新します。",
   not_authenticated: "ログインし直してください。",
   not_a_member: "このキャンプに入るには招待が必要です。",

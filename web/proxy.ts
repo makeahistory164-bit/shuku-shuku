@@ -32,7 +32,8 @@ export async function proxy(request: NextRequest) {
 
   // Cookie は偽造できるため、getSession ではなく検証を伴う getClaims で判定する
   const { data } = await supabase.auth.getClaims();
-  const isPublic = PUBLIC_PATHS.includes(request.nextUrl.pathname);
+  const isPublic =
+    PUBLIC_PATHS.includes(request.nextUrl.pathname) || request.nextUrl.pathname.startsWith("/invite/");
 
   if (!data?.claims && !isPublic) {
     const url = request.nextUrl.clone();
