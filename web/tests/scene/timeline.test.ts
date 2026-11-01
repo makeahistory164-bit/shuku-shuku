@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { idleSceneFrame } from "@/lib/scene/layout";
+import { seatBuddyTop, SEATS, SELF_SEAT } from "@/lib/scene/layout";
 import { PIXEL_SPRITES, VISUAL_ASSET_IDS } from "@/lib/scene/sprites";
 import {
   completionSceneFrame,
@@ -17,11 +17,11 @@ const animation: CompletionAnimation = {
 };
 
 const buddyOf = (elapsed: number) => {
-  const { sprites } = completionSceneFrame(animation, elapsed, 0);
+  const { sprites } = completionSceneFrame(animation, elapsed, 0, [SELF_SEAT]);
   return sprites.find((s) => s.assetId.startsWith("visual.buddy"))!;
 };
 const hasWood = (elapsed: number) =>
-  completionSceneFrame(animation, elapsed, 0).sprites.some((s) => s.assetId === VISUAL_ASSET_IDS.woodMedium);
+  completionSceneFrame(animation, elapsed, 0, [SELF_SEAT]).sprites.some((s) => s.assetId === VISUAL_ASSET_IDS.woodMedium);
 
 describe("薪をくべる演出", () => {
   it("3秒以内に終わる", () => {
@@ -53,9 +53,24 @@ describe("薪をくべる演出", () => {
     expect(fireStateAt(animation, 1900)).toBe("normal");
   });
 
-  it("最後は椅子の位置に戻る", () => {
-    const seat = idleSceneFrame({ fireState: "normal", tick: 0, blinking: false }).sprites.at(-1)!;
-    expect(buddyOf(COMPLETION_TOTAL_MS - 1).x).toBe(seat.x);
+  it("最後は自分の席に戻る", () => {
+    const buddy = buddyOf(COMPLETION_TOTAL_MS - 1);
+    expect(buddy.x).toBe(SEATS[SELF_SEAT].x);
+    expect(buddy.y).toBe(seatBuddyTop(SEATS[SELF_SEAT]));
+  });
+
+  it("作業中なら、立ち上がっている間も自分の椅子は残る", () => {
+    const chairs = (seats: number[]) =>
+      completionSceneFrame(animation, 500, 0, seats).sprites.filter((s) => s.assetId === VISUAL_ASSET_IDS.chair);
+    expect(chairs([SELF_SEAT])).toHaveLength(1);
+    expect(chairs([])).toHaveLength(0);
+  });
+
+  it("他の人は演出の間も席に残る", () => {
+    const { sprites } = completionSceneFrame(animation, 500, 0, [SELF_SEAT, 1]);
+    const buddies = sprites.filter((s) => s.assetId.startsWith("visual.buddy"));
+    expect(buddies).toHaveLength(2);
+    expect(buddies.some((s) => s.x === SEATS[1].x && s.flip)).toBe(true);
   });
 
   it("相棒の絵はどの場面でもデータが存在する", () => {

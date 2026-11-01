@@ -5,7 +5,7 @@ import { TodayPanel } from "@/components/TodayPanel";
 import { createClient } from "@/lib/supabase/server";
 import styles from "./page.module.css";
 
-async function Account() {
+async function Camp() {
   // Supabase はトークン検証で現在時刻を読むため、必ずリクエスト時に実行する
   await connection();
   const supabase = await createClient();
@@ -21,14 +21,17 @@ async function Account() {
   if (!profile?.nickname) redirect("/welcome");
 
   return (
-    <div className={styles.account}>
-      <span>{profile.nickname}</span>
-      <form action="/auth/signout" method="post">
-        <button type="submit" className={styles.signOut}>
-          ログアウト
-        </button>
-      </form>
-    </div>
+    <>
+      <div className={styles.account}>
+        <span>{profile.nickname}</span>
+        <form action="/auth/signout" method="post">
+          <button type="submit" className={styles.signOut}>
+            ログアウト
+          </button>
+        </form>
+      </div>
+      <TodayPanel selfId={data.claims.sub} />
+    </>
   );
 }
 
@@ -37,11 +40,10 @@ export default function Home() {
     <main className={styles.page}>
       <header className={styles.header}>
         <h1>SHUKU SHUKU</h1>
-        <Suspense>
-          <Account />
-        </Suspense>
       </header>
-      <TodayPanel />
+      <Suspense>
+        <Camp />
+      </Suspense>
     </main>
   );
 }

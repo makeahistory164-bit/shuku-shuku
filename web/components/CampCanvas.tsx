@@ -1,42 +1,50 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FIRE_STATE_LABEL } from "@/lib/labels";
-import { idleSceneFrame, SCENE_SIZE } from "@/lib/scene/layout";
+import { idleSceneFrame, SCENE_SIZE, seatNamePosition, SEATS } from "@/lib/scene/layout";
 import { renderScene } from "@/lib/scene/render";
+import type { Seating } from "@/lib/scene/seating";
 import {
   completionSceneFrame,
   COMPLETION_TOTAL_MS,
   fireStateAt,
   type CompletionAnimation,
 } from "@/lib/scene/timeline";
-import type { FireState } from "@/lib/tasks";
+import type { CampMember, FireState } from "@/lib/tasks";
 import styles from "./CampCanvas.module.css";
 
 const IDLE_MIN_DELAY_MS = 1200;
 const IDLE_MAX_DELAY_MS = 2600;
 const BLINK_MS = 150;
+const HIDDEN_NAME = "名前を整えています";
 
 interface CampCanvasProps {
   fireState: FireState;
   animation: CompletionAnimation | null;
   onAnimationEnd: () => void;
+  seating: Seating;
+  selfId: string | null;
+  members: readonly CampMember[];
 }
 
 function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export function CampCanvas({ fireState, animation, onAnimationEnd }: CampCanvasProps) {
+export function CampCanvas({ fireState, animation, onAnimationEnd, seating, selfId, members }: CampCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [tick, setTick] = useState(0);
   const [blinking, setBlinking] = useState(false);
   const tickRef = useRef(0);
   const onEndRef = useRef(onAnimationEnd);
+  const occupiedSeats = useMemo(() => seating.seated.map((person) => person.seat), [seating]);
+  const occupiedRef = useRef(occupiedSeats);
 
   useEffect(() => {
     onEndRef.current = onAnimationEnd;
     tickRef.current = tick;
+    occupiedRef.current = occupiedSeats;
   });
 
   useEffect(() => {
@@ -66,9 +74,9 @@ export function CampCanvas({ fireState, animation, onAnimationEnd }: CampCanvasP
   // 待機中は変化があったときだけ描くので、電力消費を抑えられる
   useEffect(() => {
     if (!animation && canvasRef.current) {
-      renderScene(canvasRef.current, idleSceneFrame({ fireState, tick, blinking }));
+      renderScene(canvasRef.current, idleSceneFrame({ fireState, tick, blinking, occupiedSeats }));
     }
-  }, [animation, fireState, tick, blinking]);
+  }, [animation, fireState, tick, blinking, occupiedSeats]);
 
   useEffect(() => {
     if (!animation) return;
@@ -86,7 +94,10 @@ export function CampCanvas({ fireState, animation, onAnimationEnd }: CampCanvasP
         return;
       }
       if (canvasRef.current) {
-        renderScene(canvasRef.current, completionSceneFrame(animation, elapsed, tickRef.current));
+        renderScene(
+          canvasRef.current,
+          completionSceneFrame(animation, elapsed, tickRef.current, occupiedRef.current),
+        );
       }
       frame = requestAnimationFrame(draw);
     });
@@ -94,20 +105,36 @@ export function CampCanvas({ fireState, animation, onAnimationEnd }: CampCanvasP
   }, [animation]);
 
   const label = animation ? fireStateAt(animation, COMPLETION_TOTAL_MS) : fireState;
+  const nameOf = (userId: string) => members.find((member) => member.user_id === userId)?.nickname ?? HIDDEN_NAME;
 
   return (
     <div className={styles.scene}>
-      <canvas
-        ref={canvasRef}
-        className={styles.canvas}
-        style={{ aspectRatio: `${SCENE_SIZE.width} / ${SCENE_SIZE.height}` }}
-        role="img"
-        aria-label={`焚き火と相棒。火の状態は${FIRE_STATE_LABEL[label]}です。`}
-        // 演出中に押すと飛ばせる
-        onClick={() => {
-          if (animation) onAnimationEnd();
-        }}
-      />
+      <div className={styles.stage}>
+        <canvas
+          ref={canvasRef}
+          className={styles.canvas}
+          style={{ aspectRatio: `${SCENE_SIZE.width} / ${SCENE_SIZE.height}` }}
+          role="img"
+          aria-label={`みんなの焚き火。火の状態は${FIRE_STATE_LABEL[label]}です。`}
+          // 演出中に押すと飛ばせる
+          onClick={() => {
+            if (animation) onAnimationEnd();
+          }}
+        />
+        {seating.seated.map(({ userId, seat }) => {
+          const position = seatNamePosition(SEATS[seat]);
+          return (
+            <span
+              key={userId}
+              className={userId === selfId ? `${styles.name} ${styles.self}` : styles.name}
+              style={{ left: `${position.left}%`, top: `${position.top}%` }}
+            >
+              {nameOf(userId)}
+            </span>
+          );
+        })}
+      </div>
+      {seating.overflowCount > 0 ? <p className={styles.others}>ほか{seating.overflowCount}人</p> : null}
       <p className={styles.caption} aria-live="polite">
         {animation
           ? animation.relit

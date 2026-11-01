@@ -19,6 +19,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
+  justify-content: flex-end;
+  width: min(1000px, 100%);
   color: #c9bba6;
   font-size: 0.8125rem;
   overflow-wrap: anywhere;

@@ -35,7 +35,7 @@ export const VISUAL_ASSET_IDS = {
 export type VisualAssetId = (typeof VISUAL_ASSET_IDS)[keyof typeof VISUAL_ASSET_IDS];
 
 /** 1ドットあたりの表示サイズ。キャラ・椅子・焚き火・薪で共通にしてドットの粒を揃える */
-export const SCENE_PIXEL_SIZE = 4;
+export const SCENE_PIXEL_SIZE = 3;
 
 /** 相棒スプライトのキャンバス（全ポーズ共通。足元の位置を揃えるため同サイズにしている） */
 export const BUDDY_CANVAS = { width: 28, height: 26 } as const;

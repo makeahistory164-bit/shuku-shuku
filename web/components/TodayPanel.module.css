@@ -1,20 +1,14 @@
 .layout {
   display: grid;
   gap: 24px;
-  align-items: start;
+  justify-items: center;
   width: min(1000px, 100%);
-}
-
-@media (min-width: 840px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
 }
 
 .panel {
   display: grid;
   gap: 16px;
-  width: 100%;
+  width: min(640px, 100%);
 }
 
 .summary {
@@ -171,4 +165,10 @@ p.muted,
 
 .error {
   color: #e39a84;
+}
+
+.work {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
 }

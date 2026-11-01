@@ -1,41 +1,82 @@
 import {
   BUDDY_CANVAS,
   getFireVisualAssetId,
-  SCENE_PIXEL_SIZE,
+  SCENE_PIXEL_SIZE as PX,
   VISUAL_ASSET_IDS,
   type VisualAssetId,
 } from "@/lib/scene/sprites";
 import type { FireState } from "@/lib/tasks";
 
-const PX = SCENE_PIXEL_SIZE;
-
-export const SCENE_SIZE = { width: 390, height: 300 } as const;
+export const SCENE_SIZE = { width: 640, height: 330 } as const;
+export const MAX_SEATS = 8;
 
 const CENTER_X = SCENE_SIZE.width / 2;
-// 地面の高さ（シーン上端からの距離）。焚き火台・椅子・相棒の足元をここに揃える
-const GROUND_Y = 240;
-export const PX_GROUND_Y = GROUND_Y;
+// 手前の列と焚き火の地面の高さ（シーン上端からの距離）
+export const FIRE_GROUND_Y = 300;
+const BACK_ROW_Y = 235;
 
-const FIRE_LEFT = CENTER_X - 21 * PX;
-const FIRE_CENTER_X = FIRE_LEFT + 5 * PX;
-export const fireCenterX = () => FIRE_CENTER_X;
-const STAND_TOP = GROUND_Y - 7 * PX;
-const BUDDY_LEFT = CENTER_X - 7 * PX;
+export const FIRE_LEFT = CENTER_X - 5 * PX;
+const FIRE_CENTER_X = CENTER_X;
+const STAND_TOP = FIRE_GROUND_Y - 7 * PX;
+const BUDDY_WIDTH = BUDDY_CANVAS.width * PX;
+// 椅子は相棒の座り位置（キャンバス上の 15, 11 ドット）に合わせて置く
+const CHAIR_OFFSET_X = 15 * PX;
+const CHAIR_WIDTH = 9 * PX;
 
 export const STARS = [
   { x: 62, y: 38 },
+  { x: 180, y: 90 },
+  { x: 420, y: 28 },
   { x: SCENE_SIZE.width - 75, y: 78 },
-  { x: 118, y: 118 },
 ] as const;
 
-export const GROUND_SHADOW = { x: CENTER_X, y: GROUND_Y + 6, radiusX: 150, radiusY: 21 } as const;
+export const GROUND_SHADOW = { x: CENTER_X, y: FIRE_GROUND_Y + 6, radiusX: 300, radiusY: 22 } as const;
 
 const GLOW: Record<FireState, { radius: number; opacity: number }> = {
-  ember: { radius: 55, opacity: 0.32 },
-  weak: { radius: 70, opacity: 0.4 },
-  normal: { radius: 85, opacity: 0.48 },
-  strong: { radius: 100, opacity: 0.56 },
+  ember: { radius: 60, opacity: 0.32 },
+  weak: { radius: 85, opacity: 0.4 },
+  normal: { radius: 115, opacity: 0.48 },
+  strong: { radius: 150, opacity: 0.56 },
 };
+
+export interface Seat {
+  x: number;
+  groundY: number;
+  // 左側の席は、焚き火の方を向くよう左右反転する
+  flip: boolean;
+}
+
+const RIGHT_SIDE = [
+  { x: FIRE_LEFT + 14 * PX, groundY: FIRE_GROUND_Y },
+  { x: FIRE_LEFT + 48 * PX, groundY: FIRE_GROUND_Y },
+  { x: FIRE_LEFT + 22 * PX, groundY: BACK_ROW_Y },
+  { x: FIRE_LEFT + 56 * PX, groundY: BACK_ROW_Y },
+];
+
+function mirrorX(x: number) {
+  return 2 * CENTER_X - x - BUDDY_WIDTH;
+}
+
+// 配列の順に席を埋める。先頭は自分の席で、薪をくべる演出の起点になる
+export const SEATS: readonly Seat[] = RIGHT_SIDE.flatMap((seat) => [
+  { ...seat, flip: false },
+  { x: mirrorX(seat.x), groundY: seat.groundY, flip: true },
+]);
+
+export const SELF_SEAT = 0;
+
+export function seatBuddyTop(seat: Seat) {
+  // キャンバス最下段は空行なので1ドット下げて足元を地面に合わせる
+  return seat.groundY - (BUDDY_CANVAS.height - 1) * PX;
+}
+
+// 名前の表示位置。Canvas の外の HTML で重ねるため、シーンに対する割合で返す
+export function seatNamePosition(seat: Seat) {
+  return {
+    left: ((seat.x + BUDDY_WIDTH / 2) / SCENE_SIZE.width) * 100,
+    top: ((seat.groundY + 2) / SCENE_SIZE.height) * 100,
+  };
+}
 
 export interface SpriteDraw {
   assetId: VisualAssetId;
@@ -43,6 +84,7 @@ export interface SpriteDraw {
   x: number;
   y: number;
   opacity?: number;
+  flip?: boolean;
 }
 
 export interface SceneFrame {
@@ -50,39 +92,61 @@ export interface SceneFrame {
   sprites: SpriteDraw[];
 }
 
-// 待機中の相棒は火の状態でポーズを変える。作業7で演出のポーズを足す
-export function idleBuddyAsset(fireState: FireState): VisualAssetId {
-  if (fireState === "ember") return VISUAL_ASSET_IDS.buddySleep;
-  if (fireState === "weak") return VISUAL_ASSET_IDS.buddyWatch;
-  return VISUAL_ASSET_IDS.buddyIdle;
-}
-
 export interface IdleState {
   fireState: FireState;
-  // 待機アニメーションの進行。炎の揺れと、寝息の切り替えに使う
+  // 待機アニメーションの進行。炎の揺れと、まばたきの順番に使う
   tick: number;
   blinking: boolean;
+  // 埋まっている席の番号
+  occupiedSeats: readonly number[];
 }
 
-export function idleSceneFrame({ fireState, tick, blinking }: IdleState): SceneFrame {
-  const buddyAsset = idleBuddyAsset(fireState);
-  const buddyFrame = buddyAsset === VISUAL_ASSET_IDS.buddySleep ? tick % 2 : Number(blinking);
+export function chairSprite(seat: Seat): SpriteDraw {
+  return {
+    assetId: VISUAL_ASSET_IDS.chair,
+    frameIndex: 0,
+    x: seat.flip ? seat.x + BUDDY_WIDTH - CHAIR_OFFSET_X - CHAIR_WIDTH : seat.x + CHAIR_OFFSET_X,
+    y: seat.groundY - 14 * PX,
+    flip: seat.flip,
+  };
+}
+
+function seatSprites(seatIndex: number, tick: number, blinking: boolean): SpriteDraw[] {
+  const seat = SEATS[seatIndex];
+  return [
+    chairSprite(seat),
+    {
+      assetId: VISUAL_ASSET_IDS.buddyIdle,
+      // 全員が同時にまばたきしないよう、順番をずらす
+      frameIndex: blinking && (tick + seatIndex) % 3 === 0 ? 1 : 0,
+      x: seat.x,
+      y: seatBuddyTop(seat),
+      flip: seat.flip,
+    },
+  ];
+}
+
+export function fireSprites(fireState: FireState, tick: number): SpriteDraw[] {
+  return [
+    { assetId: VISUAL_ASSET_IDS.fireStand, frameIndex: 0, x: FIRE_LEFT, y: STAND_TOP },
+    // 炎スプライトは9段で下揃えのため、台の上端に乗る
+    { assetId: getFireVisualAssetId(fireState), frameIndex: tick % 2, x: FIRE_LEFT, y: STAND_TOP - 9 * PX },
+  ];
+}
+
+export function fireGlow(fireState: FireState) {
+  return { x: FIRE_CENTER_X, y: STAND_TOP - 4 * PX, ...GLOW[fireState] };
+}
+
+// 奥の列 → 焚き火 → 手前の列 の順に描く。席の番号順に左右を交互に埋める
+export function idleSceneFrame({ fireState, tick, blinking, occupiedSeats }: IdleState): SceneFrame {
+  const seatsIn = (row: number) =>
+    occupiedSeats
+      .filter((index) => SEATS[index].groundY === row)
+      .flatMap((index) => seatSprites(index, tick, blinking));
 
   return {
-    glow: { x: FIRE_CENTER_X, y: STAND_TOP - 4 * PX, ...GLOW[fireState] },
-    // 配列の順が描画の順。椅子は相棒の後ろ
-    sprites: [
-      { assetId: VISUAL_ASSET_IDS.fireStand, frameIndex: 0, x: FIRE_LEFT, y: STAND_TOP },
-      // 炎スプライトは9段で下揃えのため、台の上端に乗る
-      { assetId: getFireVisualAssetId(fireState), frameIndex: tick % 2, x: FIRE_LEFT, y: STAND_TOP - 9 * PX },
-      { assetId: VISUAL_ASSET_IDS.chair, frameIndex: 0, x: BUDDY_LEFT + 15 * PX, y: GROUND_Y - 14 * PX },
-      {
-        assetId: buddyAsset,
-        frameIndex: buddyFrame,
-        x: BUDDY_LEFT,
-        // キャンバス最下段は空行なので1ドット下げて足元を地面に合わせる
-        y: GROUND_Y - (BUDDY_CANVAS.height - 1) * PX,
-      },
-    ],
+    glow: fireGlow(fireState),
+    sprites: [...seatsIn(BACK_ROW_Y), ...fireSprites(fireState, tick), ...seatsIn(FIRE_GROUND_Y)],
   };
 }

@@ -70,14 +70,18 @@ export function renderScene(canvas: HTMLCanvasElement, scene: SceneFrame) {
 
   scene.sprites.forEach((sprite) => {
     const image = spriteImage(sprite.assetId, sprite.frameIndex);
+    const width = image.width * SCENE_PIXEL_SIZE;
+    const height = image.height * SCENE_PIXEL_SIZE;
     context.globalAlpha = sprite.opacity ?? 1;
-    context.drawImage(
-      image,
-      sprite.x,
-      sprite.y,
-      image.width * SCENE_PIXEL_SIZE,
-      image.height * SCENE_PIXEL_SIZE,
-    );
+    if (sprite.flip) {
+      context.save();
+      context.translate(sprite.x + width, sprite.y);
+      context.scale(-1, 1);
+      context.drawImage(image, 0, 0, width, height);
+      context.restore();
+    } else {
+      context.drawImage(image, sprite.x, sprite.y, width, height);
+    }
   });
   context.globalAlpha = 1;
 }

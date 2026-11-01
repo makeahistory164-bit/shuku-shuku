@@ -1,8 +1,12 @@
 import {
-  fireCenterX,
+  chairSprite,
+  FIRE_GROUND_Y,
+  FIRE_LEFT,
   idleSceneFrame,
-  PX_GROUND_Y,
   SCENE_SIZE,
+  seatBuddyTop,
+  SEATS,
+  SELF_SEAT,
   type SceneFrame,
   type SpriteDraw,
 } from "@/lib/scene/layout";
@@ -23,9 +27,9 @@ const FIRE_AT = FEED_AT + FEED_MS;
 const CELEBRATE_AT = FIRE_AT + FIRE_MS;
 export const COMPLETION_TOTAL_MS = CELEBRATE_AT + CELEBRATE_MS;
 
-// 座り位置からの差分。右の画面外から歩いてきて、焚き火台の手前でかがむ
+// 自分の席からの差分。右の画面外寄りから歩いてきて、焚き火台の手前でかがむ
 const BUDDY_PICKUP_X = 40 * PX;
-const BUDDY_FEED_X = -6 * PX;
+const BUDDY_FEED_X = FIRE_LEFT + 8 * PX - SEATS[SELF_SEAT].x;
 const WOOD_DROP_MS = 300;
 const WOOD_DROP_X = -7 * PX;
 const WOOD_DROP_Y = 3 * PX;
@@ -67,14 +71,22 @@ export function fireStateAt(animation: CompletionAnimation, elapsed: number): Fi
   return elapsed < FIRE_AT ? animation.previousFireState : animation.nextFireState;
 }
 
-export function completionSceneFrame(animation: CompletionAnimation, elapsed: number, tick: number): SceneFrame {
+export function completionSceneFrame(
+  animation: CompletionAnimation,
+  elapsed: number,
+  tick: number,
+  occupiedSeats: readonly number[],
+): SceneFrame {
   const fireState = fireStateAt(animation, elapsed);
-  const idle = idleSceneFrame({ fireState, tick, blinking: false });
-  const seat = idle.sprites.at(-1)!;
+  // 自分の相棒は演出で動かすので、席からは外す。椅子は残すために別に描く
+  const others = occupiedSeats.filter((index) => index !== SELF_SEAT);
+  const idle = idleSceneFrame({ fireState, tick, blinking: false, occupiedSeats: others });
+  const selfSeat = SEATS[SELF_SEAT];
+  const seat = { x: selfSeat.x, y: seatBuddyTop(selfSeat) };
   const phase = phaseAt(elapsed);
   const motionFrame = Math.floor(elapsed / MOTION_FRAME_MS) % 2;
 
-  const buddy: SpriteDraw = { ...seat, frameIndex: 0 };
+  const buddy: SpriteDraw = { assetId: VISUAL_ASSET_IDS.buddyIdle, frameIndex: 0, x: seat.x, y: seat.y };
   let woodX: number | null = null;
   let woodY = 0;
 
@@ -102,7 +114,8 @@ export function completionSceneFrame(animation: CompletionAnimation, elapsed: nu
     buddy.y = seat.y - snap(CELEBRATE_HOP * Math.sin(clamp01(progress) * Math.PI));
   }
 
-  const sprites = [...idle.sprites.slice(0, -1), buddy];
+  const selfChair = occupiedSeats.includes(SELF_SEAT) ? [chairSprite(selfSeat)] : [];
+  const sprites = [...idle.sprites, ...selfChair, buddy];
   if (woodX !== null) {
     sprites.push({ assetId: VISUAL_ASSET_IDS.woodMedium, frameIndex: 0, x: woodX, y: woodY });
   }
@@ -114,8 +127,8 @@ export function completionSceneFrame(animation: CompletionAnimation, elapsed: nu
     sprites.push({
       assetId: VISUAL_ASSET_IDS.sparks,
       frameIndex: 0,
-      x: fireCenterX() - Math.round((9 * PX) / 2),
-      y: snap(PX_GROUND_Y - 24 * PX - lerp(0, 4 * PX, sparkElapsed / sparkDuration)),
+      x: SCENE_SIZE.width / 2 - Math.round((9 * PX) / 2),
+      y: FIRE_GROUND_Y - 24 * PX - snap(lerp(0, 4 * PX, sparkElapsed / sparkDuration)),
       opacity: 1 - sparkElapsed / sparkDuration,
     });
   }

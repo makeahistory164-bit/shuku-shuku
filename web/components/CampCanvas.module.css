@@ -1,7 +1,7 @@
 .canvas {
   display: block;
   /* 実寸で表示してドットの粒を揃える。狭い画面でだけ縮む */
-  width: 390px;
+  width: 640px;
   max-width: 100%;
   margin-inline: auto;
   image-rendering: pixelated;
@@ -18,4 +18,52 @@
   margin: 0;
   font-size: 0.875rem;
   color: #c9bba6;
+}
+
+.stage {
+  position: relative;
+  width: 640px;
+  max-width: 100%;
+}
+
+.name {
+  position: absolute;
+  max-width: 96px;
+  overflow: hidden;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(23, 20, 29, 0.75);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.self {
+  color: #ffd36d;
+}
+
+.others {
+  margin: 0;
+  color: #c9bba6;
+  font-size: 0.8125rem;
+}
+
+.workButton {
+  min-height: 44px;
+  padding: 8px 20px;
+  border: 1px solid #81c7a6;
+  border-radius: 8px;
+  background: #81c7a6;
+  color: #17141d;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.workButtonActive {
+  composes: workButton;
+  background: transparent;
+  color: inherit;
 }

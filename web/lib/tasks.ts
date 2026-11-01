@@ -51,6 +51,7 @@ export interface TaskApi {
   syncTimezone(): Promise<void>;
   getToday(): Promise<Today>;
   getCampState(): Promise<CampState>;
+  startWork(): Promise<void>;
   createTask(title: string): Promise<void>;
   updateTask(id: string, title: string): Promise<void>;
   completeTask(id: string): Promise<CompletionResult | null>;
@@ -75,6 +76,7 @@ export function createTaskApi(): TaskApi {
     },
     getToday: () => rpc<Today>("get_today"),
     getCampState: () => rpc<CampState>("get_camp_state"),
+    startWork: () => rpc("start_work"),
     createTask: (title) => rpc("create_task", { p_title: title, p_weight: TASK_WEIGHT }),
     updateTask: (id, title) =>
       rpc("update_task", { p_id: id, p_title: title, p_weight: TASK_WEIGHT }),

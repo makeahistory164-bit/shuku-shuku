@@ -11,14 +11,16 @@ import {
   PENDING_NUDGE_COUNT,
 } from "@/lib/labels";
 import type { CompletionAnimation } from "@/lib/scene/timeline";
+import { assignSeats } from "@/lib/scene/seating";
+import { useCampPresence } from "@/lib/useCampPresence";
 import { createTaskApi, type CampState, type Task, type TaskApi, type Today } from "@/lib/tasks";
 import styles from "./TodayPanel.module.css";
 
 const UNDO_DELETE_MS = 5000;
-// 他の人の完了を反映するための定期的な読み直し。C5 で通知を足す
+// 通知の取りこぼしに備えた定期的な読み直し
 const CAMP_REFRESH_MS = 60000;
 
-export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
+export function TodayPanel({ api: injectedApi, selfId }: { api?: TaskApi; selfId: string }) {
   const api = useMemo(() => injectedApi ?? createTaskApi(), [injectedApi]);
   const [today, setToday] = useState<Today | null>(null);
   const [camp, setCamp] = useState<CampState | null>(null);
@@ -73,6 +75,32 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
     [],
   );
 
+  const refreshCamp = useCallback(async () => {
+    try {
+      setCamp(await api.getCampState());
+    } catch {
+      // 次の定期的な読み直しに任せる
+    }
+  }, [api]);
+
+  const presence = useCampPresence({
+    campId: camp?.camp_id ?? null,
+    selfId,
+    onCampUpdated: () => void refreshCamp(),
+  });
+
+  // Presence の内容は信用せず、キャンプのメンバーだけを表示する
+  const seating = useMemo(() => {
+    const memberIds = new Set(camp?.members.map((member) => member.user_id));
+    return assignSeats(presence.workingIds.filter((id) => memberIds.has(id)), selfId);
+  }, [camp, presence.workingIds, selfId]);
+
+  async function handleStartWork() {
+    presence.start();
+    await run(() => api.startWork());
+    presence.notifyUpdated();
+  }
+
   async function run(action: () => Promise<void>): Promise<boolean> {
     setBusy(true);
     setError(null);
@@ -105,6 +133,12 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
         relit: result.relit,
       });
     });
+    presence.notifyUpdated();
+  }
+
+  async function handleUndo(id: string) {
+    await run(() => api.undoCompletion(id));
+    presence.notifyUpdated();
   }
 
   async function handleCreate(title: string) {
@@ -160,7 +194,27 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
         fireState={camp.fire_state}
         animation={animation}
         onAnimationEnd={() => setAnimation(null)}
+        seating={seating}
+        selfId={selfId}
+        members={camp.members}
       />
+      <div className={styles.work}>
+        {presence.working ? (
+          <button type="button" className={styles.secondary} onClick={presence.stop}>
+            休む
+          </button>
+        ) : (
+          <button type="button" className={styles.primary} onClick={() => void handleStartWork()}>
+            作業を始める
+          </button>
+        )}
+        {presence.status === "disconnected" || presence.status === "unauthorized" ? (
+          <p role="status" className={styles.error}>
+            みんなの焚き火につながっていません。通信を確認して、再読み込みしてください。
+          </p>
+        ) : null}
+        {presence.idledOut ? <p className={styles.muted}>しばらく操作がなかったので、休憩中にしました。</p> : null}
+      </div>
       <section className={styles.panel}>
       <dl className={styles.summary}>
         <div>
@@ -200,7 +254,7 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
                   aria-label={task.status === "done" ? "完了を戻す" : "薪を火へ運ぶ"}
                   onChange={() =>
                     void (task.status === "done"
-                      ? run(() => api.undoCompletion(task.id))
+                      ? handleUndo(task.id)
                       : handleComplete(task.id))
                   }
                 />
