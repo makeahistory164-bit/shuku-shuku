@@ -11,14 +11,17 @@ import {
   PENDING_NUDGE_COUNT,
 } from "@/lib/labels";
 import type { CompletionAnimation } from "@/lib/scene/timeline";
-import { createTaskApi, type Task, type TaskApi, type Today } from "@/lib/tasks";
+import { createTaskApi, type CampState, type Task, type TaskApi, type Today } from "@/lib/tasks";
 import styles from "./TodayPanel.module.css";
 
 const UNDO_DELETE_MS = 5000;
+// 他の人の完了を反映するための定期的な読み直し。C5 で通知を足す
+const CAMP_REFRESH_MS = 60000;
 
 export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
   const api = useMemo(() => injectedApi ?? createTaskApi(), [injectedApi]);
   const [today, setToday] = useState<Today | null>(null);
+  const [camp, setCamp] = useState<CampState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -29,7 +32,9 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
 
   const refresh = useCallback(async () => {
     try {
-      setToday(await api.getToday());
+      const [loadedToday, loadedCamp] = await Promise.all([api.getToday(), api.getCampState()]);
+      setToday(loadedToday);
+      setCamp(loadedCamp);
     } catch (cause) {
       setError(errorMessage(cause));
     }
@@ -40,8 +45,11 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
     void (async () => {
       try {
         await api.syncTimezone();
-        const loaded = await api.getToday();
-        if (active) setToday(loaded);
+        const [loadedToday, loadedCamp] = await Promise.all([api.getToday(), api.getCampState()]);
+        if (active) {
+          setToday(loadedToday);
+          setCamp(loadedCamp);
+        }
       } catch (cause) {
         if (active) setError(errorMessage(cause));
       }
@@ -50,9 +58,11 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
     // 別の端末での変更を、画面に戻ったときに反映する
     const onFocus = () => void refresh();
     window.addEventListener("focus", onFocus);
+    const interval = setInterval(() => void refresh(), CAMP_REFRESH_MS);
     return () => {
       active = false;
       window.removeEventListener("focus", onFocus);
+      clearInterval(interval);
     };
   }, [api, refresh]);
 
@@ -124,7 +134,7 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
     return saved;
   }
 
-  if (!today) {
+  if (!today || !camp) {
     return (
       <section className={styles.panel}>
         {error ? (
@@ -147,18 +157,22 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
   return (
     <div className={styles.layout}>
       <CampCanvas
-        fireState={today.fire_state}
+        fireState={camp.fire_state}
         animation={animation}
         onAnimationEnd={() => setAnimation(null)}
       />
       <section className={styles.panel}>
       <dl className={styles.summary}>
         <div>
-          <dt>火の状態</dt>
-          <dd>{FIRE_STATE_LABEL[today.fire_state]}</dd>
+          <dt>みんなの火</dt>
+          <dd>{FIRE_STATE_LABEL[camp.fire_state]}</dd>
         </div>
         <div>
-          <dt>完了した薪</dt>
+          <dt>今日のみんなの薪</dt>
+          <dd>{camp.wood_count}本</dd>
+        </div>
+        <div>
+          <dt>あなたの完了</dt>
           <dd>{today.completed_count}本</dd>
         </div>
       </dl>

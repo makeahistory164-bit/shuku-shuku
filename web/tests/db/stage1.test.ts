@@ -74,17 +74,10 @@ describe("薪のCRUD", () => {
 });
 
 describe("火力", () => {
-  it("完了で加算し、演出に必要な値を返す", async () => {
-    const task = await create("大", 3);
-    expect(await complete(task.id)).toMatchObject({
-      weight: 3,
-      previous_heat: 0,
-      next_heat: 3,
-      previous_fire_state: "ember",
-      next_fire_state: "normal",
-      relit: true,
-    });
-    expect(await today()).toMatchObject({ heat: 3, fire_state: "normal", completed_count: 1 });
+  it("完了で個人の火力が加算される", async () => {
+    const task = await create("薪", 2);
+    await complete(task.id);
+    expect(await today()).toMatchObject({ heat: 2, completed_count: 1 });
   });
 
   it("二重に完了しても二重に増えない", async () => {

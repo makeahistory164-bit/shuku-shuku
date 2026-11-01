@@ -32,9 +32,25 @@ export interface CompletionResult {
   relit: boolean;
 }
 
+export interface CampMember {
+  user_id: string;
+  nickname: string | null;
+}
+
+export interface CampState {
+  camp_id: string;
+  name: string;
+  date: string;
+  wood_count: number;
+  visitor_count: number;
+  fire_state: FireState;
+  members: CampMember[];
+}
+
 export interface TaskApi {
   syncTimezone(): Promise<void>;
   getToday(): Promise<Today>;
+  getCampState(): Promise<CampState>;
   createTask(title: string): Promise<void>;
   updateTask(id: string, title: string): Promise<void>;
   completeTask(id: string): Promise<CompletionResult | null>;
@@ -58,6 +74,7 @@ export function createTaskApi(): TaskApi {
       await rpc("update_profile", { p_timezone: timezone });
     },
     getToday: () => rpc<Today>("get_today"),
+    getCampState: () => rpc<CampState>("get_camp_state"),
     createTask: (title) => rpc("create_task", { p_title: title, p_weight: TASK_WEIGHT }),
     updateTask: (id, title) =>
       rpc("update_task", { p_id: id, p_title: title, p_weight: TASK_WEIGHT }),
