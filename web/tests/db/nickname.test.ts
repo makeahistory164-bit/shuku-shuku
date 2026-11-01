@@ -34,9 +34,30 @@ describe("ニックネーム", () => {
     }
   });
 
-  it("他の人と同じ名前は使える", async () => {
+  it("他の人と同じ名前は拒否する。大文字小文字、全角半角の違いも同じとみなす", async () => {
+    await setNickname("Hiro");
+    for (const name of ["Hiro", "hiro", "HIRO", "Ｈｉｒｏ", " hiro "]) {
+      await expect(setNickname(name, BOB), name).rejects.toThrow("nickname_taken");
+    }
+  });
+
+  it("自分の今の名前で登録し直しても拒否されない", async () => {
+    await setNickname("Hiro");
+    expect(await setNickname("hiro")).toBe("hiro");
+  });
+
+  it("名前を変えると、前の名前は他の人が使える", async () => {
     await setNickname("ひろ");
+    await setNickname("みなと");
     expect(await setNickname("ひろ", BOB)).toBe("ひろ");
+  });
+
+  it("名前の重複で拒否されても、元の名前は変わらない", async () => {
+    await setNickname("ひろ");
+    await setNickname("みなと", BOB);
+    await expect(setNickname("ひろ", BOB)).rejects.toThrow("nickname_taken");
+    const { rows } = await db.query<{ nickname: string }>("select nickname from public.profiles where user_id = $1", [BOB]);
+    expect(rows).toEqual([{ nickname: "みなと" }]);
   });
 
   it("登録し直すと仮非表示が解除される", async () => {

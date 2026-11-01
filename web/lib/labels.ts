@@ -20,6 +20,7 @@ const ERROR_MESSAGE: Record<string, string> = {
   task_limit: "今日の薪は20本まで。",
   pending_limit: "いまの薪は5本です。1本終えると、次の薪を置けます。",
   invalid_nickname: "ニックネームは1〜12文字で入力してください。",
+  nickname_taken: "この名前はすでに使われています。別の名前をお試しください。",
   banned_nickname: "この名前は使えません。別の名前をお試しください。",
   task_not_found: "この薪は見つかりませんでした。表示を更新します。",
   not_authenticated: "ログインし直してください。",
