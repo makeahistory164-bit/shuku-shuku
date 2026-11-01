@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { idleSceneFrame } from "@/lib/scene/layout";
+import { PIXEL_SPRITES, VISUAL_ASSET_IDS } from "@/lib/scene/sprites";
+import {
+  completionSceneFrame,
+  COMPLETION_TOTAL_MS,
+  fireStateAt,
+  phaseAt,
+  type CompletionAnimation,
+} from "@/lib/scene/timeline";
+
+const animation: CompletionAnimation = {
+  key: "a",
+  previousFireState: "weak",
+  nextFireState: "normal",
+  relit: false,
+};
+
+const buddyOf = (elapsed: number) => {
+  const { sprites } = completionSceneFrame(animation, elapsed, 0);
+  return sprites.find((s) => s.assetId.startsWith("visual.buddy"))!;
+};
+const hasWood = (elapsed: number) =>
+  completionSceneFrame(animation, elapsed, 0).sprites.some((s) => s.assetId === VISUAL_ASSET_IDS.woodMedium);
+
+describe("薪をくべる演出", () => {
+  it("3秒以内に終わる", () => {
+    expect(COMPLETION_TOTAL_MS).toBeLessThanOrEqual(3000);
+  });
+
+  it("持ち上げる→歩く→くべる→火が変わる→喜ぶ の順に進む", () => {
+    expect([0, 500, 1300, 1900, 2400].map(phaseAt)).toEqual(["pickup", "walk", "feed", "fire", "celebrate"]);
+    expect(buddyOf(0).assetId).toBe(VISUAL_ASSET_IDS.buddyCarryMedium);
+    expect(buddyOf(500).assetId).toBe(VISUAL_ASSET_IDS.buddyWalk);
+    expect(buddyOf(1300).assetId).toBe(VISUAL_ASSET_IDS.buddyFeed);
+    expect(buddyOf(2400).assetId).toBe(VISUAL_ASSET_IDS.buddyCelebrate);
+  });
+
+  it("歩くにつれて焚き火へ近づく", () => {
+    expect(buddyOf(400).x).toBeGreaterThan(buddyOf(800).x);
+    expect(buddyOf(800).x).toBeGreaterThan(buddyOf(1190).x);
+  });
+
+  it("薪は火に入るまで見え、その後は消える", () => {
+    expect(hasWood(500)).toBe(true);
+    expect(hasWood(1250)).toBe(true);
+    expect(hasWood(1800)).toBe(false);
+    expect(hasWood(2400)).toBe(false);
+  });
+
+  it("火の状態は薪をくべた後に変わる", () => {
+    expect(fireStateAt(animation, 1300)).toBe("weak");
+    expect(fireStateAt(animation, 1900)).toBe("normal");
+  });
+
+  it("最後は椅子の位置に戻る", () => {
+    const seat = idleSceneFrame({ fireState: "normal", tick: 0, blinking: false }).sprites.at(-1)!;
+    expect(buddyOf(COMPLETION_TOTAL_MS - 1).x).toBe(seat.x);
+  });
+
+  it("相棒の絵はどの場面でもデータが存在する", () => {
+    for (const elapsed of [0, 500, 650, 1300, 1900, 2400, 2550]) {
+      expect(PIXEL_SPRITES[buddyOf(elapsed).assetId]).toBeDefined();
+    }
+  });
+});

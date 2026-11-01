@@ -1,0 +1,131 @@
+import {
+  fireCenterX,
+  idleSceneFrame,
+  PX_GROUND_Y,
+  SCENE_SIZE,
+  type SceneFrame,
+  type SpriteDraw,
+} from "@/lib/scene/layout";
+import { SCENE_PIXEL_SIZE as PX, VISUAL_ASSET_IDS } from "@/lib/scene/sprites";
+import type { FireState } from "@/lib/tasks";
+
+// 要件の「3秒以内に完結」に収めつつ、歩く場面を長めに見せる
+const PICKUP_MS = 300;
+const WALK_MS = 900;
+const FEED_MS = 600;
+const FIRE_MS = 500;
+const CELEBRATE_MS = 500;
+const MOTION_FRAME_MS = 150;
+
+const WALK_AT = PICKUP_MS;
+const FEED_AT = WALK_AT + WALK_MS;
+const FIRE_AT = FEED_AT + FEED_MS;
+const CELEBRATE_AT = FIRE_AT + FIRE_MS;
+export const COMPLETION_TOTAL_MS = CELEBRATE_AT + CELEBRATE_MS;
+
+// 座り位置からの差分。右の画面外から歩いてきて、焚き火台の手前でかがむ
+const BUDDY_PICKUP_X = 40 * PX;
+const BUDDY_FEED_X = -6 * PX;
+const WOOD_DROP_MS = 300;
+const WOOD_DROP_X = -7 * PX;
+const WOOD_DROP_Y = 3 * PX;
+const CELEBRATE_HOP = 2 * PX;
+const GLOW_BUMP = 1.5;
+const BUDDY_CANVAS_HEIGHT = 26;
+
+export interface CompletionAnimation {
+  key: string;
+  previousFireState: FireState;
+  nextFireState: FireState;
+  relit: boolean;
+}
+
+export type BuddyPhase = "pickup" | "walk" | "feed" | "fire" | "celebrate";
+
+export function phaseAt(elapsed: number): BuddyPhase {
+  if (elapsed < WALK_AT) return "pickup";
+  if (elapsed < FEED_AT) return "walk";
+  if (elapsed < FIRE_AT) return "feed";
+  if (elapsed < CELEBRATE_AT) return "fire";
+  return "celebrate";
+}
+
+function clamp01(value: number) {
+  return Math.min(1, Math.max(0, value));
+}
+
+function lerp(from: number, to: number, progress: number) {
+  return from + (to - from) * clamp01(progress);
+}
+
+// ドットの粒がずれないよう、基準位置からの差を1ドット単位に揃える
+function snap(value: number) {
+  return Math.round(value / PX) * PX;
+}
+
+export function fireStateAt(animation: CompletionAnimation, elapsed: number): FireState {
+  return elapsed < FIRE_AT ? animation.previousFireState : animation.nextFireState;
+}
+
+export function completionSceneFrame(animation: CompletionAnimation, elapsed: number, tick: number): SceneFrame {
+  const fireState = fireStateAt(animation, elapsed);
+  const idle = idleSceneFrame({ fireState, tick, blinking: false });
+  const seat = idle.sprites.at(-1)!;
+  const phase = phaseAt(elapsed);
+  const motionFrame = Math.floor(elapsed / MOTION_FRAME_MS) % 2;
+
+  const buddy: SpriteDraw = { ...seat, frameIndex: 0 };
+  let woodX: number | null = null;
+  let woodY = 0;
+
+  if (phase === "pickup" || phase === "walk") {
+    buddy.assetId = phase === "walk" ? VISUAL_ASSET_IDS.buddyWalk : VISUAL_ASSET_IDS.buddyCarryMedium;
+    buddy.frameIndex = phase === "walk" ? motionFrame : 0;
+    buddy.x = seat.x + snap(lerp(BUDDY_PICKUP_X, BUDDY_FEED_X, (elapsed - WALK_AT) / WALK_MS));
+    woodX = buddy.x;
+    // 手の上に乗せる（キャンバス下端から10ドット）
+    woodY = buddy.y + (BUDDY_CANVAS_HEIGHT - 10 - 5) * PX;
+  } else if (phase === "feed" || phase === "fire") {
+    buddy.assetId = VISUAL_ASSET_IDS.buddyFeed;
+    buddy.x = seat.x + BUDDY_FEED_X;
+    const dropElapsed = elapsed - FEED_AT;
+    if (dropElapsed < WOOD_DROP_MS) {
+      const progress = dropElapsed / WOOD_DROP_MS;
+      woodX = buddy.x + PX + snap(lerp(0, WOOD_DROP_X, progress));
+      woodY = buddy.y + (BUDDY_CANVAS_HEIGHT - 11 - 5) * PX + snap(lerp(0, WOOD_DROP_Y, progress));
+    }
+  } else {
+    buddy.assetId = VISUAL_ASSET_IDS.buddyCelebrate;
+    buddy.frameIndex = motionFrame;
+    const progress = (elapsed - CELEBRATE_AT) / CELEBRATE_MS;
+    buddy.x = seat.x + snap(lerp(BUDDY_FEED_X, 0, progress));
+    buddy.y = seat.y - snap(CELEBRATE_HOP * Math.sin(clamp01(progress) * Math.PI));
+  }
+
+  const sprites = [...idle.sprites.slice(0, -1), buddy];
+  if (woodX !== null) {
+    sprites.push({ assetId: VISUAL_ASSET_IDS.woodMedium, frameIndex: 0, x: woodX, y: woodY });
+  }
+
+  // 薪が火に入ってから炎が変わるまで、火の粉を上げる
+  const sparkElapsed = elapsed - (FEED_AT + WOOD_DROP_MS);
+  const sparkDuration = CELEBRATE_AT - (FEED_AT + WOOD_DROP_MS);
+  if (sparkElapsed >= 0 && sparkElapsed < sparkDuration) {
+    sprites.push({
+      assetId: VISUAL_ASSET_IDS.sparks,
+      frameIndex: 0,
+      x: fireCenterX() - Math.round((9 * PX) / 2),
+      y: snap(PX_GROUND_Y - 24 * PX - lerp(0, 4 * PX, sparkElapsed / sparkDuration)),
+      opacity: 1 - sparkElapsed / sparkDuration,
+    });
+  }
+
+  // 炎が変わる瞬間に光を大きくして、徐々に戻す
+  const glowProgress = clamp01((elapsed - FIRE_AT) / (FIRE_MS + CELEBRATE_MS));
+  const bump = elapsed >= FIRE_AT ? lerp(GLOW_BUMP, 1, glowProgress) : 1;
+
+  return {
+    glow: { ...idle.glow, radius: Math.min(idle.glow.radius * bump, SCENE_SIZE.width / 2) },
+    sprites,
+  };
+}

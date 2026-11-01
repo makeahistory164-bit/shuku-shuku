@@ -1,0 +1,21 @@
+.canvas {
+  display: block;
+  /* 実寸で表示してドットの粒を揃える。狭い画面でだけ縮む */
+  width: 390px;
+  max-width: 100%;
+  margin-inline: auto;
+  image-rendering: pixelated;
+}
+
+.scene {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+
+.caption {
+  min-height: 1.5em;
+  margin: 0;
+  font-size: 0.875rem;
+  color: #c9bba6;
+}

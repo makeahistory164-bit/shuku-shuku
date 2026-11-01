@@ -25,12 +25,19 @@ export interface Today {
   tasks: Task[];
 }
 
+export interface CompletionResult {
+  task_id: string;
+  previous_fire_state: FireState;
+  next_fire_state: FireState;
+  relit: boolean;
+}
+
 export interface TaskApi {
   syncTimezone(): Promise<void>;
   getToday(): Promise<Today>;
   createTask(title: string): Promise<void>;
   updateTask(id: string, title: string): Promise<void>;
-  completeTask(id: string): Promise<void>;
+  completeTask(id: string): Promise<CompletionResult | null>;
   undoCompletion(id: string): Promise<void>;
   deleteTask(id: string): Promise<void>;
   restoreTask(task: Task): Promise<void>;
@@ -54,7 +61,7 @@ export function createTaskApi(): TaskApi {
     createTask: (title) => rpc("create_task", { p_title: title, p_weight: TASK_WEIGHT }),
     updateTask: (id, title) =>
       rpc("update_task", { p_id: id, p_title: title, p_weight: TASK_WEIGHT }),
-    completeTask: (id) => rpc("complete_task", { p_id: id }),
+    completeTask: (id) => rpc<CompletionResult | null>("complete_task", { p_id: id }),
     undoCompletion: (id) => rpc("undo_completion", { p_id: id }),
     deleteTask: (id) => rpc("delete_task", { p_id: id }),
     restoreTask: (task) =>

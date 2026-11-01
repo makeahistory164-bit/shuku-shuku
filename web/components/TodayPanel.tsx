@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CampCanvas } from "@/components/CampCanvas";
 import { TaskForm } from "@/components/TaskForm";
 import {
   errorMessage,
@@ -9,6 +10,7 @@ import {
   MAX_TASKS_PER_DAY,
   PENDING_NUDGE_COUNT,
 } from "@/lib/labels";
+import type { CompletionAnimation } from "@/lib/scene/timeline";
 import { createTaskApi, type Task, type TaskApi, type Today } from "@/lib/tasks";
 import styles from "./TodayPanel.module.css";
 
@@ -21,6 +23,7 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleted, setDeleted] = useState<Task | null>(null);
+  const [animation, setAnimation] = useState<CompletionAnimation | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const refresh = useCallback(async () => {
@@ -80,6 +83,19 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
     setDeleted(null);
   }
 
+  async function handleComplete(id: string) {
+    await run(async () => {
+      const result = await api.completeTask(id);
+      if (!result) return;
+      setAnimation({
+        key: `${result.task_id}:${Date.now()}`,
+        previousFireState: result.previous_fire_state,
+        nextFireState: result.next_fire_state,
+        relit: result.relit,
+      });
+    });
+  }
+
   async function handleDelete(task: Task) {
     const removed = await run(() => api.deleteTask(task.id));
     if (!removed) return;
@@ -121,7 +137,13 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
   const canAdd = !reachedDailyLimit && !reachedPendingLimit;
 
   return (
-    <section className={styles.panel}>
+    <div className={styles.layout}>
+      <CampCanvas
+        fireState={today.fire_state}
+        animation={animation}
+        onAnimationEnd={() => setAnimation(null)}
+      />
+      <section className={styles.panel}>
       <dl className={styles.summary}>
         <div>
           <dt>火の状態</dt>
@@ -155,9 +177,9 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
                   disabled={busy}
                   aria-label={task.status === "done" ? "完了を戻す" : "薪を火へ運ぶ"}
                   onChange={() =>
-                    void run(() =>
-                      task.status === "done" ? api.undoCompletion(task.id) : api.completeTask(task.id),
-                    )
+                    void (task.status === "done"
+                      ? run(() => api.undoCompletion(task.id))
+                      : handleComplete(task.id))
                   }
                 />
                 <div className={styles.taskText}>
@@ -222,6 +244,7 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
           onSubmit={(title) => run(() => api.createTask(title))}
         />
       ) : null}
-    </section>
+      </section>
+    </div>
   );
 }
