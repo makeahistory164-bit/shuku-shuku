@@ -6,9 +6,14 @@ import { errorMessage, NICKNAME_MAX_LENGTH } from "@/lib/labels";
 import { createClient } from "@/lib/supabase/client";
 import styles from "./page.module.css";
 
-export function WelcomeForm() {
+interface WelcomeFormProps {
+  initialName?: string;
+  submitLabel?: string;
+}
+
+export function WelcomeForm({ initialName = "", submitLabel = "焚き火へ向かう" }: WelcomeFormProps) {
   const router = useRouter();
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initialName);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -43,7 +48,7 @@ export function WelcomeForm() {
         </p>
       ) : null}
       <button type="submit" className={styles.button} disabled={pending}>
-        焚き火へ向かう
+        {submitLabel}
       </button>
     </form>
   );

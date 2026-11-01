@@ -26,13 +26,14 @@ interface CampCanvasProps {
   seating: Seating;
   selfId: string | null;
   members: readonly CampMember[];
+  onReport: (userId: string) => void;
 }
 
 function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export function CampCanvas({ fireState, animation, onAnimationEnd, seating, selfId, members }: CampCanvasProps) {
+export function CampCanvas({ fireState, animation, onAnimationEnd, seating, selfId, members, onReport }: CampCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [tick, setTick] = useState(0);
   const [blinking, setBlinking] = useState(false);
@@ -105,6 +106,7 @@ export function CampCanvas({ fireState, animation, onAnimationEnd, seating, self
   }, [animation]);
 
   const label = animation ? fireStateAt(animation, COMPLETION_TOTAL_MS) : fireState;
+  const nicknameOf = (userId: string) => members.find((member) => member.user_id === userId)?.nickname;
   const nameOf = (userId: string) => members.find((member) => member.user_id === userId)?.nickname ?? HIDDEN_NAME;
 
   return (
@@ -123,14 +125,30 @@ export function CampCanvas({ fireState, animation, onAnimationEnd, seating, self
         />
         {seating.seated.map(({ userId, seat }) => {
           const position = seatNamePosition(SEATS[seat]);
+          const style = { left: `${position.left}%`, top: `${position.top}%` };
+          if (userId === selfId || !nicknameOf(userId)) {
+            return (
+              <span
+                key={userId}
+                className={userId === selfId ? `${styles.name} ${styles.self}` : styles.name}
+                style={style}
+              >
+                {nameOf(userId)}
+              </span>
+            );
+          }
+          // 他の人の名前を押すと、通報の確認を出す
           return (
-            <span
+            <button
               key={userId}
-              className={userId === selfId ? `${styles.name} ${styles.self}` : styles.name}
-              style={{ left: `${position.left}%`, top: `${position.top}%` }}
+              type="button"
+              className={`${styles.name} ${styles.nameButton}`}
+              style={style}
+              aria-label={`${nameOf(userId)}の名前を通報する`}
+              onClick={() => onReport(userId)}
             >
               {nameOf(userId)}
-            </span>
+            </button>
           );
         })}
       </div>

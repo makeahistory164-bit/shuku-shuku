@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CampCanvas } from "@/components/CampCanvas";
 import { TaskForm } from "@/components/TaskForm";
@@ -30,6 +31,8 @@ export function TodayPanel({ api: injectedApi, selfId }: { api?: TaskApi; selfId
   const [deleted, setDeleted] = useState<Task | null>(null);
   const [animation, setAnimation] = useState<CompletionAnimation | null>(null);
   const [addAnyway, setAddAnyway] = useState(false);
+  const [reportTarget, setReportTarget] = useState<string | null>(null);
+  const [reported, setReported] = useState(false);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const refresh = useCallback(async () => {
@@ -141,6 +144,19 @@ export function TodayPanel({ api: injectedApi, selfId }: { api?: TaskApi; selfId
     presence.notifyUpdated();
   }
 
+  function startReport(userId: string) {
+    setReported(false);
+    setReportTarget(userId);
+  }
+
+  async function confirmReport() {
+    if (!reportTarget) return;
+    const target = reportTarget;
+    setReportTarget(null);
+    const sent = await run(() => api.reportNickname(target));
+    setReported(sent);
+  }
+
   async function handleCreate(title: string) {
     const saved = await run(() => api.createTask(title));
     if (saved) setAddAnyway(false);
@@ -197,7 +213,30 @@ export function TodayPanel({ api: injectedApi, selfId }: { api?: TaskApi; selfId
         seating={seating}
         selfId={selfId}
         members={camp.members}
+        onReport={startReport}
       />
+      {reportTarget ? (
+        <div className={styles.undo} role="alertdialog" aria-label="名前の通報">
+          <span>
+            「{camp.members.find((member) => member.user_id === reportTarget)?.nickname}」を不適切な名前として通報しますか？
+          </span>
+          <span className={styles.taskActions}>
+            <button type="button" className={styles.secondary} onClick={() => setReportTarget(null)}>
+              やめる
+            </button>
+            <button type="button" className={styles.secondary} disabled={busy} onClick={() => void confirmReport()}>
+              通報する
+            </button>
+          </span>
+        </div>
+      ) : null}
+      {reported ? <p role="status" className={styles.muted}>通報を受け付けました。ありがとうございます。</p> : null}
+      {camp.members.find((member) => member.user_id === selfId)?.nickname === null ? (
+        <p role="status" className={styles.nudge}>
+          あなたの名前は確認中のため、他の人には表示されていません。
+          <Link href="/settings">名前を変更する</Link>
+        </p>
+      ) : null}
       <div className={styles.work}>
         {presence.working ? (
           <button type="button" className={styles.secondary} onClick={presence.stop}>

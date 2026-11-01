@@ -67,3 +67,10 @@
   background: transparent;
   color: inherit;
 }
+
+.nameButton {
+  border: 0;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}

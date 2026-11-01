@@ -49,3 +49,30 @@
 .panel .error {
   color: #e39a84;
 }
+
+.panel h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.secondaryButton,
+.dangerButton {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #4c414c;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.dangerButton {
+  border-color: #c87961;
+  color: #e39a84;
+}
