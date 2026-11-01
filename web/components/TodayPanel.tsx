@@ -1,0 +1,210 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { TaskForm } from "@/components/TaskForm";
+import { errorMessage, FIRE_STATE_LABEL, MAX_TASKS_PER_DAY } from "@/lib/labels";
+import { createTaskApi, type Task, type TaskApi, type Today } from "@/lib/tasks";
+import styles from "./TodayPanel.module.css";
+
+const UNDO_DELETE_MS = 5000;
+
+export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
+  const api = useMemo(() => injectedApi ?? createTaskApi(), [injectedApi]);
+  const [today, setToday] = useState<Today | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleted, setDeleted] = useState<Task | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      setToday(await api.getToday());
+    } catch (cause) {
+      setError(errorMessage(cause));
+    }
+  }, [api]);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        await api.syncTimezone();
+        const loaded = await api.getToday();
+        if (active) setToday(loaded);
+      } catch (cause) {
+        if (active) setError(errorMessage(cause));
+      }
+    })();
+
+    // 別の端末での変更を、画面に戻ったときに反映する
+    const onFocus = () => void refresh();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [api, refresh]);
+
+  useEffect(
+    () => () => {
+      if (undoTimer.current) clearTimeout(undoTimer.current);
+    },
+    [],
+  );
+
+  async function run(action: () => Promise<void>): Promise<boolean> {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      return true;
+    } catch (cause) {
+      setError(errorMessage(cause));
+      return false;
+    } finally {
+      await refresh();
+      setBusy(false);
+    }
+  }
+
+  function clearUndo() {
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    undoTimer.current = null;
+    setDeleted(null);
+  }
+
+  async function handleDelete(task: Task) {
+    const removed = await run(() => api.deleteTask(task.id));
+    if (!removed) return;
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    setDeleted(task);
+    undoTimer.current = setTimeout(clearUndo, UNDO_DELETE_MS);
+  }
+
+  async function handleRestore() {
+    if (!deleted) return;
+    const task = deleted;
+    clearUndo();
+    await run(() => api.restoreTask(task));
+  }
+
+  async function handleUpdate(id: string, title: string) {
+    const saved = await run(() => api.updateTask(id, title));
+    if (saved) setEditingId(null);
+    return saved;
+  }
+
+  if (!today) {
+    return (
+      <section className={styles.panel}>
+        {error ? (
+          <p role="alert" className={styles.error}>
+            {error}
+          </p>
+        ) : (
+          <p className={styles.muted}>焚き火を整えています</p>
+        )}
+      </section>
+    );
+  }
+
+  const canAdd = today.tasks.length < MAX_TASKS_PER_DAY;
+
+  return (
+    <section className={styles.panel}>
+      <dl className={styles.summary}>
+        <div>
+          <dt>火の状態</dt>
+          <dd>{FIRE_STATE_LABEL[today.fire_state]}</dd>
+        </div>
+        <div>
+          <dt>完了した薪</dt>
+          <dd>
+            {today.completed_count} / {MAX_TASKS_PER_DAY}
+          </dd>
+        </div>
+      </dl>
+
+      {today.tasks.length === 0 ? <p className={styles.muted}>まだ薪は置かれていません。</p> : null}
+
+      <ul className={styles.list}>
+        {today.tasks.map((task) => (
+          <li key={task.id} className={task.status === "done" ? styles.taskDone : styles.task}>
+            {editingId === task.id ? (
+              <TaskForm
+                initialTitle={task.title}
+                submitLabel="保存"
+                disabled={busy}
+                onSubmit={(title) => handleUpdate(task.id, title)}
+                onCancel={() => setEditingId(null)}
+              />
+            ) : (
+              <>
+                <input
+                  type="checkbox"
+                  className={styles.check}
+                  checked={task.status === "done"}
+                  disabled={busy}
+                  aria-label={task.status === "done" ? "完了を戻す" : "薪を火へ運ぶ"}
+                  onChange={() =>
+                    void run(() =>
+                      task.status === "done" ? api.undoCompletion(task.id) : api.completeTask(task.id),
+                    )
+                  }
+                />
+                <div className={styles.taskText}>
+                  <span className={styles.taskTitle}>{task.title}</span>
+                  <span className={styles.muted}>{task.status === "done" ? "燃えた薪" : "薪"}</span>
+                </div>
+                <div className={styles.taskActions}>
+                  <button
+                    type="button"
+                    className={styles.secondary}
+                    disabled={busy}
+                    onClick={() => setEditingId(task.id)}
+                  >
+                    編集
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.secondary}
+                    disabled={busy}
+                    onClick={() => void handleDelete(task)}
+                  >
+                    削除
+                  </button>
+                </div>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      {error ? (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      ) : null}
+
+      {deleted ? (
+        <div className={styles.undo} role="status">
+          <span>薪を片づけました。</span>
+          <button type="button" className={styles.secondary} disabled={busy} onClick={() => void handleRestore()}>
+            元に戻す
+          </button>
+        </div>
+      ) : null}
+
+      {canAdd ? (
+        <TaskForm
+          submitLabel="薪を置く"
+          disabled={busy}
+          onSubmit={(title) => run(() => api.createTask(title))}
+        />
+      ) : (
+        <p className={styles.muted}>今日の薪は3本まで。</p>
+      )}
+    </section>
+  );
+}

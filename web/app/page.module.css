@@ -1,0 +1,35 @@
+.page {
+  align-content: start;
+  justify-items: center;
+  gap: 24px;
+  padding: 24px 16px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  width: min(560px, 100%);
+}
+
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: #c9bba6;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.signOut {
+  padding: 6px 10px;
+  border: 1px solid #4c414c;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
