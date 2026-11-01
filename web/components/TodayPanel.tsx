@@ -24,6 +24,7 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleted, setDeleted] = useState<Task | null>(null);
   const [animation, setAnimation] = useState<CompletionAnimation | null>(null);
+  const [addAnyway, setAddAnyway] = useState(false);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const refresh = useCallback(async () => {
@@ -96,6 +97,12 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
     });
   }
 
+  async function handleCreate(title: string) {
+    const saved = await run(() => api.createTask(title));
+    if (saved) setAddAnyway(false);
+    return saved;
+  }
+
   async function handleDelete(task: Task) {
     const removed = await run(() => api.deleteTask(task.id));
     if (!removed) return;
@@ -135,6 +142,7 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
   const reachedDailyLimit = today.tasks.length >= MAX_TASKS_PER_DAY;
   const reachedPendingLimit = pendingCount >= MAX_PENDING_TASKS;
   const canAdd = !reachedDailyLimit && !reachedPendingLimit;
+  const showNudge = canAdd && pendingCount >= PENDING_NUDGE_COUNT;
 
   return (
     <div className={styles.layout}>
@@ -231,18 +239,18 @@ export function TodayPanel({ api: injectedApi }: { api?: TaskApi }) {
         <p className={styles.nudge}>
           いまの薪は{pendingCount}本です。1本終えると、次の薪を置けます。
         </p>
-      ) : pendingCount >= PENDING_NUDGE_COUNT ? (
+      ) : showNudge ? (
         <p className={styles.nudge}>
           いまの薪は{pendingCount}本です。まずはこの{pendingCount}本を火にくべましょう。
         </p>
       ) : null}
 
-      {canAdd ? (
-        <TaskForm
-          submitLabel="薪を置く"
-          disabled={busy}
-          onSubmit={(title) => run(() => api.createTask(title))}
-        />
+      {showNudge && !addAnyway ? (
+        <button type="button" className={styles.secondary} onClick={() => setAddAnyway(true)}>
+          それでも追加する
+        </button>
+      ) : canAdd ? (
+        <TaskForm submitLabel="薪を置く" disabled={busy} onSubmit={handleCreate} />
       ) : null}
       </section>
     </div>

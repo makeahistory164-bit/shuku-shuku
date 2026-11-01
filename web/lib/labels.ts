@@ -20,6 +20,7 @@ const ERROR_MESSAGE: Record<string, string> = {
   pending_limit: "いまの薪は5本です。1本終えると、次の薪を置けます。",
   task_not_found: "この薪は見つかりませんでした。表示を更新します。",
   not_authenticated: "ログインし直してください。",
+  not_a_member: "このキャンプに入るには招待が必要です。",
 };
 
 export function errorMessage(error: unknown): string {
