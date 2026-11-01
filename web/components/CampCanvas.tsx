@@ -111,7 +111,7 @@ export function CampCanvas({ fireState, animation, onAnimationEnd }: CampCanvasP
       <p className={styles.caption} aria-live="polite">
         {animation
           ? animation.relit
-            ? "熾火がゆっくり明るくなりました。"
+            ? "種火がゆっくり大きくなりました。"
             : "薪が火になりました。"
           : ""}
       </p>

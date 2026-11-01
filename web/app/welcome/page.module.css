@@ -1,0 +1,51 @@
+.panel {
+  display: grid;
+  gap: 16px;
+  width: min(420px, 100%);
+  padding: 16px;
+}
+
+.panel p {
+  margin: 0;
+  line-height: 1.7;
+}
+
+.panel .note {
+  color: #c9bba6;
+  font-size: 0.875rem;
+}
+
+.form {
+  display: grid;
+  gap: 8px;
+}
+
+.input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #4c414c;
+  border-radius: 8px;
+  background: #17141d;
+  color: inherit;
+  font: inherit;
+}
+
+.button {
+  min-height: 44px;
+  border: 1px solid #81c7a6;
+  border-radius: 8px;
+  background: #81c7a6;
+  color: #17141d;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.panel .error {
+  color: #e39a84;
+}

@@ -13,9 +13,16 @@ async function Account() {
   if (error) console.error("getClaims failed:", error.name, error.message);
   if (!data?.claims) redirect("/login");
 
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("nickname")
+    .eq("user_id", data.claims.sub)
+    .maybeSingle();
+  if (!profile?.nickname) redirect("/welcome");
+
   return (
     <div className={styles.account}>
-      <span>{data.claims.email}</span>
+      <span>{profile.nickname}</span>
       <form action="/auth/signout" method="post">
         <button type="submit" className={styles.signOut}>
           ログアウト
