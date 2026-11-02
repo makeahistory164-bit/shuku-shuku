@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CampCanvas } from "@/components/CampCanvas";
 import { TaskForm } from "@/components/TaskForm";
 import {
@@ -21,8 +21,9 @@ const UNDO_DELETE_MS = 5000;
 // 通知の取りこぼしに備えた定期的な読み直し
 const CAMP_REFRESH_MS = 60000;
 
-export function TodayPanel({ api: injectedApi, selfId }: { api?: TaskApi; selfId: string }) {
+export function TodayPanel({ api: injectedApi, selfId, account }: { api?: TaskApi; selfId: string; account?: ReactNode }) {
   const api = useMemo(() => injectedApi ?? createTaskApi(), [injectedApi]);
+  const [boardOpen, setBoardOpen] = useState(false);
   const [today, setToday] = useState<Today | null>(null);
   const [camp, setCamp] = useState<CampState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -198,6 +199,7 @@ export function TodayPanel({ api: injectedApi, selfId }: { api?: TaskApi; selfId
     );
   }
 
+  const nextTask = today.tasks.find((task) => task.status === "pending");
   const pendingCount = today.tasks.filter((task) => task.status === "pending").length;
   const reachedDailyLimit = today.tasks.length >= MAX_TASKS_PER_DAY;
   const reachedPendingLimit = pendingCount >= MAX_PENDING_TASKS;
@@ -206,160 +208,169 @@ export function TodayPanel({ api: injectedApi, selfId }: { api?: TaskApi; selfId
 
   return (
     <div className={styles.layout}>
-      <CampCanvas
-        fireState={camp.fire_state}
-        animation={animation}
-        onAnimationEnd={() => setAnimation(null)}
-        seating={seating}
-        selfId={selfId}
-        members={camp.members}
-        onReport={startReport}
-      />
-      {reportTarget ? (
-        <div className={styles.undo} role="alertdialog" aria-label="名前の通報">
-          <span>
-            「{camp.members.find((member) => member.user_id === reportTarget)?.nickname}」を不適切な名前として通報しますか？
-          </span>
-          <span className={styles.taskActions}>
-            <button type="button" className={styles.secondary} onClick={() => setReportTarget(null)}>
-              やめる
+      <header className={styles.campInfo}>
+        <p className={styles.brand}>SHUKU SHUKU</p>
+        <h1>{camp.name}</h1>
+        <p>みんなの火 · {FIRE_STATE_LABEL[camp.fire_state]}</p>
+        <p>今日のみんなの薪 <strong>{camp.wood_count}本</strong></p>
+      </header>
+      <div className={styles.sceneArea}>
+        <CampCanvas
+          fireState={camp.fire_state}
+          animation={animation}
+          onAnimationEnd={() => setAnimation(null)}
+          seating={seating}
+          selfId={selfId}
+          members={camp.members}
+          onReport={startReport}
+        />
+      </div>
+      <aside className={styles.board} aria-label="あなたの薪と操作">
+        <div className={styles.work}>
+          {presence.working ? (
+            <button type="button" className={styles.secondary} onClick={presence.stop}>
+              休む
             </button>
-            <button type="button" className={styles.secondary} disabled={busy} onClick={() => void confirmReport()}>
-              通報する
+          ) : (
+            <button type="button" className={styles.primary} onClick={() => void handleStartWork()}>
+              作業を始める
             </button>
-          </span>
+          )}
+          {presence.status === "disconnected" || presence.status === "unauthorized" ? (
+            <p role="status" className={styles.error}>
+              みんなの焚き火につながっていません。通信を確認して、再読み込みしてください。
+            </p>
+          ) : null}
+          {presence.idledOut ? <p className={styles.muted}>しばらく操作がなかったので、休憩中にしました。</p> : null}
         </div>
-      ) : null}
-      {reported ? <p role="status" className={styles.muted}>通報を受け付けました。ありがとうございます。</p> : null}
-      {camp.members.find((member) => member.user_id === selfId)?.nickname === null ? (
-        <p role="status" className={styles.nudge}>
-          あなたの名前は確認中のため、他の人には表示されていません。
-          <Link href="/settings">名前を変更する</Link>
-        </p>
-      ) : null}
-      <div className={styles.work}>
-        {presence.working ? (
-          <button type="button" className={styles.secondary} onClick={presence.stop}>
-            休む
+        <div className={styles.boardHeading}>
+          <h2>今日のあなたの薪</h2>
+          <p>あなたの完了 <strong>{today.completed_count}本</strong></p>
+          <button type="button" className={`${styles.secondary} ${styles.boardToggle}`}
+            aria-expanded={boardOpen} aria-controls="wood-board"
+            onClick={() => setBoardOpen((open) => !open)}>
+            {boardOpen ? "薪をたたむ" : "薪をすべて見る"}
           </button>
-        ) : (
-          <button type="button" className={styles.primary} onClick={() => void handleStartWork()}>
-            作業を始める
-          </button>
-        )}
-        {presence.status === "disconnected" || presence.status === "unauthorized" ? (
-          <p role="status" className={styles.error}>
-            みんなの焚き火につながっていません。通信を確認して、再読み込みしてください。
+        </div>
+        <div className={styles.nextTask} hidden={boardOpen}>
+          {nextTask ? (
+            <label className={styles.task}>
+              <input type="checkbox" className={styles.check} checked={false} disabled={busy}
+                onChange={() => void handleComplete(nextTask.id)} />
+              <span className={styles.taskText}><span className={styles.muted}>次の1本</span>
+                <span className={styles.taskTitle}>{nextTask.title}</span></span>
+            </label>
+          ) : <p className={styles.muted}>次の薪はありません。「薪をすべて見る」から薪を置けます。</p>}
+        </div>
+        {reportTarget ? (
+          <div className={styles.undo} role="alertdialog" aria-label="名前の通報">
+            <span>
+              「{camp.members.find((member) => member.user_id === reportTarget)?.nickname}」を不適切な名前として通報しますか？
+            </span>
+            <span className={styles.taskActions}>
+              <button type="button" className={styles.secondary} onClick={() => setReportTarget(null)}>
+                やめる
+              </button>
+              <button type="button" className={styles.secondary} disabled={busy} onClick={() => void confirmReport()}>
+                通報する
+              </button>
+            </span>
+          </div>
+        ) : null}
+        {reported ? <p role="status" className={styles.muted}>通報を受け付けました。ありがとうございます。</p> : null}
+        {camp.members.find((member) => member.user_id === selfId)?.nickname === null ? (
+          <p role="status" className={styles.nudge}>
+            あなたの名前は確認中のため、他の人には表示されていません。
+            <Link href="/settings">名前を変更する</Link>
           </p>
         ) : null}
-        {presence.idledOut ? <p className={styles.muted}>しばらく操作がなかったので、休憩中にしました。</p> : null}
-      </div>
-      <section className={styles.panel}>
-      <dl className={styles.summary}>
-        <div>
-          <dt>みんなの火</dt>
-          <dd>{FIRE_STATE_LABEL[camp.fire_state]}</dd>
-        </div>
-        <div>
-          <dt>今日のみんなの薪</dt>
-          <dd>{camp.wood_count}本</dd>
-        </div>
-        <div>
-          <dt>あなたの完了</dt>
-          <dd>{today.completed_count}本</dd>
-        </div>
-      </dl>
+        {error ? <p role="alert" className={styles.error}>{error}</p> : null}
+        {deleted ? (
+          <div className={styles.undo} role="status">
+            <span>薪を片づけました。</span>
+            <button type="button" className={styles.secondary} disabled={busy} onClick={() => void handleRestore()}>元に戻す</button>
+          </div>
+        ) : null}
+        <section id="wood-board" className={`${styles.panel} ${boardOpen ? "" : styles.closed}`}>
+        {today.tasks.length === 0 ? <p className={styles.muted}>まだ薪は置かれていません。</p> : null}
 
-      {today.tasks.length === 0 ? <p className={styles.muted}>まだ薪は置かれていません。</p> : null}
-
-      <ul className={styles.list}>
-        {today.tasks.map((task) => (
-          <li key={task.id} className={task.status === "done" ? styles.taskDone : styles.task}>
-            {editingId === task.id ? (
-              <TaskForm
-                initialTitle={task.title}
-                submitLabel="保存"
-                disabled={busy}
-                onSubmit={(title) => handleUpdate(task.id, title)}
-                onCancel={() => setEditingId(null)}
-              />
-            ) : (
-              <>
-                <input
-                  type="checkbox"
-                  className={styles.check}
-                  checked={task.status === "done"}
+        <ul className={styles.list}>
+          {today.tasks.map((task) => (
+            <li key={task.id} className={task.status === "done" ? styles.taskDone : styles.task}>
+              {editingId === task.id ? (
+                <TaskForm
+                  initialTitle={task.title}
+                  submitLabel="保存"
                   disabled={busy}
-                  aria-label={task.status === "done" ? "完了を戻す" : "薪を火へ運ぶ"}
-                  onChange={() =>
-                    void (task.status === "done"
-                      ? handleUndo(task.id)
-                      : handleComplete(task.id))
-                  }
+                  onSubmit={(title) => handleUpdate(task.id, title)}
+                  onCancel={() => setEditingId(null)}
                 />
-                <div className={styles.taskText}>
-                  <span className={styles.taskTitle}>{task.title}</span>
-                  <span className={styles.muted}>{task.status === "done" ? "燃えた薪" : "薪"}</span>
-                </div>
-                <div className={styles.taskActions}>
-                  <button
-                    type="button"
-                    className={styles.secondary}
-                    disabled={busy}
-                    onClick={() => setEditingId(task.id)}
-                  >
-                    編集
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.secondary}
-                    disabled={busy}
-                    onClick={() => void handleDelete(task)}
-                  >
-                    削除
-                  </button>
-                </div>
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
+              ) : (
+                <>
+                  <label className={styles.checkTarget}>
+                    <input
+                      type="checkbox"
+                      className={styles.check}
+                      checked={task.status === "done"}
+                      disabled={busy}
+                      aria-label={`${task.title}：${task.status === "done" ? "完了を戻す" : "薪を火へ運ぶ"}`}
+                      onChange={() =>
+                        void (task.status === "done"
+                          ? handleUndo(task.id)
+                          : handleComplete(task.id))
+                      }
+                    />
+                  </label>
+                  <div className={styles.taskText}>
+                    <span className={styles.taskTitle}>{task.title}</span>
+                    <span className={styles.muted}>{task.status === "done" ? "燃えた薪" : "薪"}</span>
+                  </div>
+                  <div className={styles.taskActions}>
+                    <button
+                      type="button"
+                      className={styles.secondary}
+                      disabled={busy}
+                      onClick={() => setEditingId(task.id)}
+                    >
+                      編集
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.secondary}
+                      disabled={busy}
+                      onClick={() => void handleDelete(task)}
+                    >
+                      削除
+                    </button>
+                  </div>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
 
-      {error ? (
-        <p role="alert" className={styles.error}>
-          {error}
-        </p>
-      ) : null}
+        {reachedDailyLimit ? (
+          <p className={styles.nudge}>今日の薪は{MAX_TASKS_PER_DAY}本まで。</p>
+        ) : reachedPendingLimit ? (
+          <p className={styles.nudge}>
+            いまの薪は{pendingCount}本です。1本終えると、次の薪を置けます。
+          </p>
+        ) : showNudge ? (
+          <p className={styles.nudge}>
+            いまの薪は{pendingCount}本です。まずはこの{pendingCount}本を火にくべましょう。
+          </p>
+        ) : null}
 
-      {deleted ? (
-        <div className={styles.undo} role="status">
-          <span>薪を片づけました。</span>
-          <button type="button" className={styles.secondary} disabled={busy} onClick={() => void handleRestore()}>
-            元に戻す
+        {showNudge && !addAnyway ? (
+          <button type="button" className={styles.secondary} onClick={() => setAddAnyway(true)}>
+            それでも追加する
           </button>
-        </div>
-      ) : null}
-
-      {reachedDailyLimit ? (
-        <p className={styles.nudge}>今日の薪は{MAX_TASKS_PER_DAY}本まで。</p>
-      ) : reachedPendingLimit ? (
-        <p className={styles.nudge}>
-          いまの薪は{pendingCount}本です。1本終えると、次の薪を置けます。
-        </p>
-      ) : showNudge ? (
-        <p className={styles.nudge}>
-          いまの薪は{pendingCount}本です。まずはこの{pendingCount}本を火にくべましょう。
-        </p>
-      ) : null}
-
-      {showNudge && !addAnyway ? (
-        <button type="button" className={styles.secondary} onClick={() => setAddAnyway(true)}>
-          それでも追加する
-        </button>
-      ) : canAdd ? (
-        <TaskForm submitLabel="薪を置く" disabled={busy} onSubmit={handleCreate} />
-      ) : null}
-      </section>
+        ) : canAdd ? (
+          <TaskForm submitLabel="薪を置く" disabled={busy} onSubmit={handleCreate} />
+        ) : null}
+        </section>
+        <footer className={styles.account}>{account ?? <Link href="/settings">設定</Link>}</footer>
+      </aside>
     </div>
   );
 }

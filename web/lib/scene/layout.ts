@@ -8,6 +8,18 @@ import {
 import type { FireState } from "@/lib/tasks";
 
 export const SCENE_SIZE = { width: 640, height: 330 } as const;
+// 板を避けた範囲に、縦横比を保って火と相棒を配置する。
+export function scenePlacement(width: number, height: number, availableWidth = width) {
+  const scale = Math.min(availableWidth / SCENE_SIZE.width, height * 0.76 / SCENE_SIZE.height);
+  // 足元の名前ボタン（44px）と、狭い窓でずらす前列の名前も下端に収める。
+  const nameBottom = Math.max((FIRE_GROUND_Y + 2) * scale, (BACK_ROW_Y + 2) * scale + 48) + 44;
+  return {
+    scale,
+    x: (availableWidth - SCENE_SIZE.width * scale) / 2,
+    y: Math.min(height * 0.88 - SCENE_SIZE.height * scale, height - nameBottom),
+  };
+}
+
 export const MAX_SEATS = 8;
 
 const CENTER_X = SCENE_SIZE.width / 2;
@@ -75,6 +87,19 @@ export function seatNamePosition(seat: Seat) {
   return {
     left: ((seat.x + BUDDY_WIDTH / 2) / SCENE_SIZE.width) * 100,
     top: ((seat.groundY + 2) / SCENE_SIZE.height) * 100,
+  };
+}
+
+// 狭い窓でも前後の列の44pxの名前ボタンが重ならないようにする。
+export function sceneNamePosition(seat: Seat, placement: ReturnType<typeof scenePlacement>) {
+  const position = seatNamePosition(seat);
+  const backNameY = placement.y + (BACK_ROW_Y + 2) * placement.scale;
+  return {
+    left: placement.x + position.left / 100 * SCENE_SIZE.width * placement.scale,
+    top: seat.groundY === FIRE_GROUND_Y
+      ? Math.max(placement.y + position.top / 100 * SCENE_SIZE.height * placement.scale, backNameY + 48)
+      : backNameY,
+    width: Math.max(44, SCENE_SIZE.width * placement.scale * 0.15),
   };
 }
 

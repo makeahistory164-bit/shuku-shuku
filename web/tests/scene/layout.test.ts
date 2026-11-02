@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { idleSceneFrame, MAX_SEATS, SCENE_SIZE, seatBuddyTop, SEATS, SELF_SEAT } from "@/lib/scene/layout";
+import { idleSceneFrame, MAX_SEATS, SCENE_SIZE, scenePlacement, sceneNamePosition, seatBuddyTop, SEATS, SELF_SEAT } from "@/lib/scene/layout";
 import { assignSeats } from "@/lib/scene/seating";
 import { PIXEL_SPRITES, SCENE_PIXEL_SIZE, VISUAL_ASSET_IDS } from "@/lib/scene/sprites";
 import type { FireState } from "@/lib/tasks";
@@ -94,5 +94,37 @@ describe("席の割り当て", () => {
     expect(result.seated).toHaveLength(MAX_SEATS);
     expect(result.seated.some((p) => p.userId === "me")).toBe(true);
     expect(result.overflowCount).toBe(3);
+  });
+});
+
+
+describe("窓に合わせた場面の配置", () => {
+  it.each([
+    { width: 1280, height: 800, availableWidth: 832 },
+    { width: 375, height: 424, availableWidth: 375 },
+    { width: 320, height: 340, availableWidth: 320 },
+  ])("$width × $height で火と全員の相棒が板の手前に収まる", ({ width, height, availableWidth }) => {
+    const placement = scenePlacement(width, height, availableWidth);
+    for (const sprite of idleSceneFrame({ fireState: "strong", tick: 0, blinking: false, occupiedSeats: ALL_SEATS }).sprites) {
+      const frame = PIXEL_SPRITES[sprite.assetId].frames[0];
+      const spriteWidth = Math.max(...frame.map((row) => row.length)) * SCENE_PIXEL_SIZE;
+      expect(placement.x + sprite.x * placement.scale).toBeGreaterThanOrEqual(0);
+      expect(placement.x + (sprite.x + spriteWidth) * placement.scale).toBeLessThanOrEqual(availableWidth);
+      expect(placement.y + sprite.y * placement.scale).toBeGreaterThanOrEqual(0);
+      expect(placement.y + (sprite.y + frame.length * SCENE_PIXEL_SIZE) * placement.scale).toBeLessThanOrEqual(height);
+    }
+    const names = SEATS.map((seat) => sceneNamePosition(seat, placement));
+    names.forEach((name, index) => {
+      expect(name.left - name.width / 2).toBeGreaterThanOrEqual(0);
+      expect(name.left + name.width / 2).toBeLessThanOrEqual(availableWidth);
+      expect(name.top + 44).toBeLessThanOrEqual(height);
+      // 名前の中心は相棒の足元の中心に合わせる。
+      expect(name.left).toBeCloseTo(placement.x + (SEATS[index].x + 42) * placement.scale);
+      names.slice(index + 1).forEach((other) => {
+        const separateX = Math.abs(name.left - other.left) >= (name.width + other.width) / 2;
+        const separateY = Math.abs(name.top - other.top) >= 44;
+        expect(separateX || separateY).toBe(true);
+      });
+    });
   });
 });

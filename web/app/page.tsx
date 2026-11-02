@@ -30,27 +30,26 @@ async function Camp() {
   if (!profile?.nickname) redirect("/welcome");
 
   return (
-    <>
-      <div className={styles.account}>
-        <span>{profile.nickname}</span>
-        <Link href="/settings">設定</Link>
-        <form action="/auth/signout" method="post">
-          <button type="submit" className={styles.signOut}>
-            ログアウト
-          </button>
-        </form>
-      </div>
-      <TodayPanel selfId={data.claims.sub} />
-    </>
+    <TodayPanel
+      selfId={data.claims.sub}
+      account={
+        <div className={styles.account}>
+          <span>{profile.nickname}</span>
+          <Link href="/settings">設定</Link>
+          <form action="/auth/signout" method="post">
+            <button type="submit" className={styles.signOut}>
+              ログアウト
+            </button>
+          </form>
+        </div>
+      }
+    />
   );
 }
 
 export default function Home() {
   return (
     <main className={styles.page}>
-      <header className={styles.header}>
-        <h1>SHUKU SHUKU</h1>
-      </header>
       <Suspense>
         <Camp />
       </Suspense>

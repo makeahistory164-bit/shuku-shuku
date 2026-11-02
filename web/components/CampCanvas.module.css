@@ -1,76 +1,85 @@
+.scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+}
+
+/* 名前も描画と同じ座標変換を使う。背景は窓全体を覆う。 */
+.stage {
+  position: absolute;
+  inset: 0;
+}
+
+.safeArea {
+  position: absolute;
+  inset: 0 var(--scene-inset, 0px) 0 0;
+  pointer-events: none;
+}
+
 .canvas {
   display: block;
-  /* 実寸で表示してドットの粒を揃える。狭い画面でだけ縮む */
-  width: 640px;
-  max-width: 100%;
-  margin-inline: auto;
+  width: 100%;
+  height: 100%;
   image-rendering: pixelated;
 }
 
-.scene {
-  display: grid;
-  gap: 4px;
-  justify-items: center;
-}
-
-.caption {
-  min-height: 1.5em;
-  margin: 0;
-  font-size: 0.875rem;
-  color: #c9bba6;
-}
-
-.stage {
-  position: relative;
-  width: 640px;
-  max-width: 100%;
+.names {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
 .name {
   position: absolute;
-  max-width: 96px;
+  transform: translateX(-50%);
+  display: block;
+
+
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 6px;
+  background: #17141deF;
+  color: #c9bba6;
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  text-align: center;
   overflow: hidden;
-  padding: 0 4px;
-  border-radius: 4px;
-  background: rgba(23, 20, 29, 0.75);
-  font-size: 0.75rem;
-  line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transform: translateX(-50%);
+  pointer-events: auto;
 }
 
 .self {
-  color: #ffd36d;
+  color: #f4ead8;
 }
 
-.others {
+.nameButton {
+  min-height: 44px;
+  cursor: pointer;
+}
+
+/* 長い名前はフォーカス・ホバー時に全文を読める。 */
+.name:hover,
+.name:focus-visible {
+  z-index: 1;
+  width: max-content !important;
+  max-width: 45cqw;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.others,
+.caption {
+  position: absolute;
+  bottom: 1rem;
+  left: 1rem;
   margin: 0;
   color: #c9bba6;
   font-size: 0.8125rem;
 }
 
-.workButton {
-  min-height: 44px;
-  padding: 8px 20px;
-  border: 1px solid #81c7a6;
-  border-radius: 8px;
-  background: #81c7a6;
-  color: #17141d;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.workButtonActive {
-  composes: workButton;
-  background: transparent;
-  color: inherit;
-}
-
-.nameButton {
-  border: 0;
-  color: inherit;
-  font-family: inherit;
-  cursor: pointer;
+.caption {
+  bottom: 3rem;
 }

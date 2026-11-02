@@ -1,34 +1,19 @@
 .page {
-  align-content: start;
-  justify-items: center;
-  gap: 24px;
-  padding: 24px 16px;
+  display: block;
 }
-
-.header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  width: min(1000px, 100%);
-}
-
 .account {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  justify-content: flex-end;
-  width: min(1000px, 100%);
   color: #c9bba6;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
-
 .signOut {
-  padding: 6px 10px;
-  border: 1px solid #4c414c;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #65575c;
   border-radius: 8px;
   background: transparent;
   color: inherit;

@@ -1,42 +1,133 @@
 .layout {
-  display: grid;
-  gap: 24px;
-  justify-items: center;
-  width: min(1000px, 100%);
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 30% 75%, #302631 0, #17141d 65%);
 }
-
+.campInfo {
+  position: absolute;
+  top: 2rem;
+  left: 2rem;
+  max-width: calc(100% - 30rem);
+  z-index: 1;
+  overflow-wrap: anywhere;
+}
+.campInfo p {
+  margin: 0.5rem 0 0;
+}
+.campInfo h1 {
+  font-size: 1.5rem;
+}
+.brand {
+  color: #c9bba6;
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+}
+.campInfo .brand {
+  margin: 0 0 1rem;
+}
+.sceneArea {
+  position: absolute;
+  inset: 0;
+  --scene-inset: 28rem;
+}
+.board {
+  position: absolute;
+  top: 2rem;
+  right: 2rem;
+  bottom: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 24rem;
+  min-height: 0;
+  padding: 1.5rem;
+  border: 1px solid #65575c;
+  border-radius: 1.25rem;
+  background: #25202bf5;
+  box-shadow: 0 16px 48px #0005;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.board > * {
+  flex-shrink: 0;
+}
+.boardHeading {
+  display: grid;
+  gap: 0.5rem;
+}
+.boardHeading h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.boardHeading p {
+  margin: 0;
+  color: #c9bba6;
+}
+.boardHeading strong {
+  color: #ffb56b;
+}
 .panel {
   display: grid;
-  gap: 16px;
-  width: min(640px, 100%);
+  gap: 1rem;
+  width: 100%;
+  min-width: 0;
 }
-
-.summary {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  margin: 0;
+.boardToggle, .nextTask {
+  display: none;
 }
-
-.summary div {
-  padding: 12px;
-  border: 1px solid #4c414c;
-  border-radius: 8px;
-  background: #25202b;
-  text-align: center;
+.account {
+  padding-top: 1rem;
+  border-top: 1px solid #65575c;
 }
-
-.summary dt {
-  color: #c9bba6;
-  font-size: 0.8125rem;
+.account a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
-
-.summary dd {
-  margin: 4px 0 0;
-  font-size: 1.125rem;
-  font-weight: 600;
+@media (width < 70rem) {
+  .layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .campInfo {
+    top: 1rem;
+    left: 1rem;
+    max-width: calc(100% - 2rem);
+    pointer-events: none;
+  }
+  .campInfo .brand {
+    margin-bottom: 0.5rem;
+  }
+  .sceneArea {
+    position: relative;
+    flex: 1 1 52%;
+    min-height: 0;
+    --scene-inset: 0px;
+  }
+  .board {
+    position: relative;
+    inset: auto;
+    flex: 0 1 auto;
+    width: min(40rem, calc(100% - 2rem));
+    max-height: 58%;
+    margin: 0 auto 1rem;
+    padding: 1rem;
+    gap: 0.75rem;
+  }
+  .boardToggle {
+    display: block;
+  }
+  .nextTask:not([hidden]) {
+    display: block;
+  }
+  .closed {
+    display: none;
+  }
 }
-
 .list {
   display: grid;
   gap: 8px;
@@ -67,15 +158,41 @@
 }
 
 .check {
+  appearance: none;
+  flex: 0 0 22px;
   width: 22px;
   height: 22px;
-  accent-color: #ff9f45;
+  margin: 11px;
+  border: 2px solid #a89989;
+  border-radius: 5px;
+  background: #17141d;
+  cursor: pointer;
+}
+.check:checked {
+  border-color: #ff9f45;
+  background: #ff9f45;
+}
+.check:checked::after {
+  content: "";
+  display: block;
+  width: 6px;
+  height: 11px;
+  margin: 1px auto;
+  border: solid #17141d;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.checkTarget {
+  display: flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
   cursor: pointer;
 }
 
 .taskText {
   display: grid;
-  flex: 1 1 180px;
+  flex: 1 1 120px;
   gap: 4px;
   min-width: 0;
 }
@@ -112,7 +229,8 @@
 
 .primary,
 .secondary {
-  min-height: 40px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 8px 14px;
   border: 1px solid #4c414c;
   border-radius: 8px;
@@ -170,5 +288,9 @@ p.muted,
 .work {
   display: grid;
   gap: 8px;
-  justify-items: center;
+  justify-items: stretch;
+}
+
+.taskActions, .formActions, .undo {
+  flex-wrap: wrap;
 }

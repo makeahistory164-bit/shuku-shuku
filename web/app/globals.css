@@ -25,3 +25,11 @@ h1 {
   margin: 0;
   font-size: 1.5rem;
 }
+
+:focus-visible {
+  outline: 3px solid #f4ead8;
+  outline-offset: 4px;
+}
+button, input, a {
+  touch-action: manipulation;
+}

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FIRE_STATE_LABEL } from "@/lib/labels";
-import { idleSceneFrame, SCENE_SIZE, seatNamePosition, SEATS } from "@/lib/scene/layout";
+import { idleSceneFrame, SCENE_SIZE, SEATS, sceneNamePosition, scenePlacement } from "@/lib/scene/layout";
 import { renderScene } from "@/lib/scene/render";
 import type { Seating } from "@/lib/scene/seating";
 import {
@@ -34,6 +34,10 @@ function prefersReducedMotion() {
 }
 
 export function CampCanvas({ fireState, animation, onAnimationEnd, seating, selfId, members, onReport }: CampCanvasProps) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const safeAreaRef = useRef<HTMLDivElement>(null);
+  const [viewport, setViewport] = useState<{ width: number; height: number; availableWidth: number }>({ ...SCENE_SIZE, availableWidth: SCENE_SIZE.width });
+  const viewportRef = useRef(viewport);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [tick, setTick] = useState(0);
   const [blinking, setBlinking] = useState(false);
@@ -43,10 +47,23 @@ export function CampCanvas({ fireState, animation, onAnimationEnd, seating, self
   const occupiedRef = useRef(occupiedSeats);
 
   useEffect(() => {
+    viewportRef.current = viewport;
     onEndRef.current = onAnimationEnd;
     tickRef.current = tick;
     occupiedRef.current = occupiedSeats;
   });
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    const safeArea = safeAreaRef.current;
+    if (!stage || !safeArea) return;
+    const observer = new ResizeObserver(() => {
+      setViewport({ width: stage.clientWidth, height: stage.clientHeight, availableWidth: safeArea.clientWidth });
+    });
+    observer.observe(stage);
+    observer.observe(safeArea);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     // 動きを減らす設定の人には、静止した焚き火を見せる
@@ -75,9 +92,9 @@ export function CampCanvas({ fireState, animation, onAnimationEnd, seating, self
   // 待機中は変化があったときだけ描くので、電力消費を抑えられる
   useEffect(() => {
     if (!animation && canvasRef.current) {
-      renderScene(canvasRef.current, idleSceneFrame({ fireState, tick, blinking, occupiedSeats }));
+      renderScene(canvasRef.current, idleSceneFrame({ fireState, tick, blinking, occupiedSeats }), viewport);
     }
-  }, [animation, fireState, tick, blinking, occupiedSeats]);
+  }, [animation, fireState, tick, blinking, occupiedSeats, viewport]);
 
   useEffect(() => {
     if (!animation) return;
@@ -98,6 +115,7 @@ export function CampCanvas({ fireState, animation, onAnimationEnd, seating, self
         renderScene(
           canvasRef.current,
           completionSceneFrame(animation, elapsed, tickRef.current, occupiedRef.current),
+          viewportRef.current,
         );
       }
       frame = requestAnimationFrame(draw);
@@ -105,17 +123,18 @@ export function CampCanvas({ fireState, animation, onAnimationEnd, seating, self
     return () => cancelAnimationFrame(frame);
   }, [animation]);
 
+  const placement = scenePlacement(viewport.width, viewport.height, viewport.availableWidth);
   const label = animation ? fireStateAt(animation, COMPLETION_TOTAL_MS) : fireState;
   const nicknameOf = (userId: string) => members.find((member) => member.user_id === userId)?.nickname;
   const nameOf = (userId: string) => members.find((member) => member.user_id === userId)?.nickname ?? HIDDEN_NAME;
 
   return (
     <div className={styles.scene}>
-      <div className={styles.stage}>
+      <div ref={stageRef} className={styles.stage}>
+        <div ref={safeAreaRef} className={styles.safeArea} aria-hidden="true" />
         <canvas
           ref={canvasRef}
           className={styles.canvas}
-          style={{ aspectRatio: `${SCENE_SIZE.width} / ${SCENE_SIZE.height}` }}
           role="img"
           aria-label={`みんなの焚き火。火の状態は${FIRE_STATE_LABEL[label]}です。`}
           // 演出中に押すと飛ばせる
@@ -123,34 +142,37 @@ export function CampCanvas({ fireState, animation, onAnimationEnd, seating, self
             if (animation) onAnimationEnd();
           }}
         />
-        {seating.seated.map(({ userId, seat }) => {
-          const position = seatNamePosition(SEATS[seat]);
-          const style = { left: `${position.left}%`, top: `${position.top}%` };
-          if (userId === selfId || !nicknameOf(userId)) {
+        <div className={styles.names} aria-label="焚き火を囲む相棒">
+          {seating.seated.map(({ userId, seat }) => {
+            const style = sceneNamePosition(SEATS[seat], placement);
+            if (userId === selfId || !nicknameOf(userId)) {
+              return (
+                <span
+                  key={userId}
+                  style={style}
+                  title={nameOf(userId)}
+                  className={userId === selfId ? `${styles.name} ${styles.self}` : styles.name}
+                >
+                  {nameOf(userId)}
+                </span>
+              );
+            }
+            // 他の人の名前を押すと、通報の確認を出す
             return (
-              <span
+              <button
                 key={userId}
-                className={userId === selfId ? `${styles.name} ${styles.self}` : styles.name}
                 style={style}
+                title={nameOf(userId)}
+                type="button"
+                className={`${styles.name} ${styles.nameButton}`}
+                aria-label={`${nameOf(userId)}の名前を通報する`}
+                onClick={() => onReport(userId)}
               >
                 {nameOf(userId)}
-              </span>
+              </button>
             );
-          }
-          // 他の人の名前を押すと、通報の確認を出す
-          return (
-            <button
-              key={userId}
-              type="button"
-              className={`${styles.name} ${styles.nameButton}`}
-              style={style}
-              aria-label={`${nameOf(userId)}の名前を通報する`}
-              onClick={() => onReport(userId)}
-            >
-              {nameOf(userId)}
-            </button>
-          );
-        })}
+          })}
+        </div>
       </div>
       {seating.overflowCount > 0 ? <p className={styles.others}>ほか{seating.overflowCount}人</p> : null}
       <p className={styles.caption} aria-live="polite">

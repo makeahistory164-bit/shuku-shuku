@@ -1,4 +1,4 @@
-import { GROUND_SHADOW, SCENE_SIZE, STARS, type SceneFrame } from "@/lib/scene/layout";
+import { GROUND_SHADOW, SCENE_SIZE, STARS, scenePlacement, type SceneFrame } from "@/lib/scene/layout";
 import { PIXEL_SPRITES, SCENE_PIXEL_SIZE, type VisualAssetId } from "@/lib/scene/sprites";
 
 const STAR_SIZE = 3;
@@ -30,10 +30,11 @@ function spriteImage(assetId: VisualAssetId, frameIndex: number): HTMLCanvasElem
   return image;
 }
 
-export function renderScene(canvas: HTMLCanvasElement, scene: SceneFrame) {
+export function renderScene(canvas: HTMLCanvasElement, scene: SceneFrame, viewport?: { width: number; height: number; availableWidth: number }) {
+  const view = viewport ?? { ...SCENE_SIZE, availableWidth: SCENE_SIZE.width };
   const ratio = window.devicePixelRatio || 1;
-  const width = Math.round(SCENE_SIZE.width * ratio);
-  const height = Math.round(SCENE_SIZE.height * ratio);
+  const width = Math.round(view.width * ratio);
+  const height = Math.round(view.height * ratio);
   if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width;
     canvas.height = height;
@@ -42,7 +43,12 @@ export function renderScene(canvas: HTMLCanvasElement, scene: SceneFrame) {
   const context = canvas.getContext("2d");
   if (!context) return;
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
-  context.clearRect(0, 0, SCENE_SIZE.width, SCENE_SIZE.height);
+  context.clearRect(0, 0, view.width, view.height);
+  if (viewport) {
+    const placement = scenePlacement(view.width, view.height, view.availableWidth);
+    context.translate(placement.x, placement.y);
+    context.scale(placement.scale, placement.scale);
+  }
   context.imageSmoothingEnabled = false;
 
   context.fillStyle = "rgba(241, 229, 181, 0.7)";
