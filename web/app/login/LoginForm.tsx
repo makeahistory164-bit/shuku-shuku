@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { LegalLinks } from "@/components/LegalLinks";
 import { createClient } from "@/lib/supabase/client";
 import styles from "./page.module.css";
 
@@ -25,13 +26,14 @@ export function LoginForm() {
 
   return (
     <>
+      <LegalLinks className={styles.note} />
       <button
         type="button"
         className={styles.button}
         disabled={pending}
         onClick={() => void signInWithGoogle()}
       >
-        Googleでログイン
+        規約に同意してGoogleでログイン
       </button>
       {error ? (
         <p role="alert" className={styles.error}>

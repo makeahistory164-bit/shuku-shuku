@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { LegalLinks } from "@/components/LegalLinks";
 import { createClient } from "@/lib/supabase/server";
 import { WelcomeForm } from "@/app/welcome/WelcomeForm";
 import styles from "@/app/welcome/page.module.css";
@@ -35,7 +36,7 @@ async function Settings() {
       <section className={styles.form}>
         <h2>退会</h2>
         <p className={styles.note}>
-          退会するとキャンプからすぐに消えます。7日以内ならログインして戻れます。7日を過ぎると、薪の名前や記録を含む個人のデータを完全に削除します。キャンプの日別の合計は、個人を含まないので残ります。
+          退会するとキャンプからすぐに消えます。7日が経過するまでは、ログインして取り消しの操作をすれば戻れます。7日が経過すると、薪の名前や記録を含む個人のデータをデータベースから削除します。バックアップには、その後もしばらく残ります。キャンプの日別の合計は、集計値なので残ります。
         </p>
         <LeaveButton />
       </section>
@@ -51,6 +52,10 @@ export default function SettingsPage() {
         <Suspense>
           <Settings />
         </Suspense>
+        <section className={styles.form}>
+          <h2>規約</h2>
+          <LegalLinks className={styles.note} />
+        </section>
         <Link href="/">焚き火へ戻る</Link>
       </div>
     </main>

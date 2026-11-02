@@ -20,7 +20,7 @@ SHUKU SHUKU：タスク（薪）を終えると、みんなの焚き火が育つ
 | `docs/design-web-stage1.md` | 個人機能の設計と作業順（作業1〜11） |
 | `docs/competitive-research.md` | 類似サービスの調査と差別化案 |
 | `docs/backup-runbook.md` | データの書き出しと復元の手順 |
-| `docs/legal/` | プライバシーポリシーと利用規約の下書き、確認事項 |
+| `web/content/legal/`、`docs/legal/review-notes.md` | プライバシーポリシーと利用規約の下書き（`/privacy`、`/terms` に表示）、確認事項 |
 | `docs/requirements.md` | iOS版の要件。Web版と衝突する部分は Web版を優先 |
 
 ## 進み具合
@@ -34,9 +34,9 @@ SHUKU SHUKU：タスク（薪）を終えると、みんなの焚き火が育つ
 ## C8の残り
 
 1. 書き出しの初回実行は完了（2026-11-02、11テーブル）。毎週の実行は `docs/backup-runbook.md`
-2. 復元の確認は完了（2026-11-02、行数が本番と一致）。ログインと画面の動作は未確認。試験用プロジェクト `tmobianoaeflcfzwhfuw` は削除する
-3. `docs/legal/review-notes.md` の確認。`auth.audit_log_entries` は0件で問題なし（2026-11-02）。招待の前にもう一度確かめる。Google から受け取る項目もポリシーに反映済み
-4. 下書きの空欄を埋め、専門家の確認を受け、`/terms` と `/privacy` のページにする
+2. 復元の確認は完了（2026-11-02、行数が本番と一致）。ログインと画面の動作は未確認。試験用プロジェクトは削除済み
+3. `docs/legal/review-notes.md` の確認。運営者が決める項目（再削除の手順、古い書き出しの削除、送る情報の範囲）が残っている。同意の流れは W-25 として実装済み（`20261103070000_terms_consent.sql` は本番に未反映。ログイン後の流れは公開サイトで要確認）。`auth.audit_log_entries` は0件（2026-11-02）だが一時点の結果なので、招待の前にもう一度確かめる。Google から受け取る項目もポリシーに反映済み
+4. 下書きの空欄を埋め、専門家の確認を受け、`web/content/legal/` の文面を確定する。`/terms` と `/privacy` は作成済みで、確定までは「下書き」と表示される
 
 人が増える前に、書き出しを自動（案A：GitHub Actions。暗号化と保管場所の設計が必要）へ移す。
 

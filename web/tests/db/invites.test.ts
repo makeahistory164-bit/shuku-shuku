@@ -15,7 +15,15 @@ async function createInvite(maxUses = 1, days = 7) {
   const { rows } = await db.query<{ token: string }>("select private.create_invite($1, $2) as token", [maxUses, days]);
   return rows[0].token;
 }
-const redeem = (user: string | null, token: string) => runAs(db, user, "select public.redeem_invite($1)", [token]);
+const redeem = (user: string | null, token: string, version: string | null = "v1") =>
+  runAs(db, user, "select public.redeem_invite($1, $2)", [token, version]);
+const consent = async (user: string) =>
+  (
+    await db.query<{ terms_version: string | null; terms_agreed_at: Date | null }>(
+      "select terms_version, terms_agreed_at from public.camp_members where user_id = $1",
+      [user],
+    )
+  ).rows[0];
 const isMember = async (user: string) =>
   (await db.query("select 1 from public.camp_members where user_id = $1 and left_at is null", [user])).rows.length === 1;
 const usedCount = async () =>
@@ -93,6 +101,42 @@ describe("招待リンク", () => {
     await expect(runAs(db, BOB, "select private.create_invite(99, 99)")).rejects.toThrow("permission denied");
     await expect(runAs(db, BOB, "select * from public.invites")).rejects.toThrow("permission denied");
     await expect(runAs(db, BOB, "update public.invites set max_uses = 99")).rejects.toThrow("permission denied");
+  });
+});
+
+describe("規約への同意の記録", () => {
+  it("参加するときに、同意した版と日時を記録する", async () => {
+    await redeem(OUTSIDER, await createInvite());
+    const row = await consent(OUTSIDER);
+    expect(row.terms_version).toBe("v1");
+    expect(row.terms_agreed_at).not.toBeNull();
+  });
+
+  it.each([null, "", "   ", "x".repeat(41)])("版がなければ参加できず、招待も消費しない: %j", async (version) => {
+    const token = await createInvite();
+    await expect(redeem(OUTSIDER, token, version)).rejects.toThrow("terms_not_agreed");
+    expect(await isMember(OUTSIDER)).toBe(false);
+    expect(await usedCount()).toBe(0);
+  });
+
+  it("すでにメンバーなら、記録を新しい版に更新する", async () => {
+    expect((await consent(ALICE)).terms_version).toBeNull();
+    await redeem(ALICE, await createInvite(), "v2");
+    expect((await consent(ALICE)).terms_version).toBe("v2");
+  });
+
+  it("ほかの人の記録は変えられず、1引数の古い呼び方も使えない", async () => {
+    await redeem(BOB, await createInvite(), "v2");
+    expect((await consent(ALICE)).terms_version).toBeNull();
+    await expect(runAs(db, OUTSIDER, "select public.redeem_invite($1)", [await createInvite()])).rejects.toThrow(
+      "does not exist",
+    );
+  });
+
+  it("退会後の削除で記録も消える", async () => {
+    await redeem(OUTSIDER, await createInvite());
+    await db.query("delete from auth.users where id = $1", [OUTSIDER]);
+    expect(await consent(OUTSIDER)).toBeUndefined();
   });
 });
 

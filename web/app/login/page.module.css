@@ -21,6 +21,15 @@
   cursor: default;
 }
 
+.note {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.note a {
+  color: inherit;
+}
+
 .error {
   margin: 0;
   color: #c87961;

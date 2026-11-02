@@ -13,9 +13,8 @@ export async function GET(request: NextRequest) {
       // 招待リンクからログインした人は、招待の受け取りに戻す
       const invite = request.cookies.get(PENDING_INVITE_COOKIE)?.value;
       const destination = invite && /^[0-9a-f]{64}$/.test(invite) ? `/invite/${invite}` : "/";
-      const response = NextResponse.redirect(`${origin}${destination}`);
-      response.cookies.delete(PENDING_INVITE_COOKIE);
-      return response;
+      // Cookie は招待の画面が同意の確認に使ってから消す
+      return NextResponse.redirect(`${origin}${destination}`);
     }
   }
 

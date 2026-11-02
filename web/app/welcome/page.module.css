@@ -46,6 +46,10 @@
   cursor: default;
 }
 
+.panel .note a {
+  color: inherit;
+}
+
 .panel .error {
   color: #e39a84;
 }
