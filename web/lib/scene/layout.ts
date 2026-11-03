@@ -105,6 +105,7 @@ export function sceneNamePosition(seat: Seat, placement: ReturnType<typeof scene
 
 export interface SpriteDraw {
   assetId: VisualAssetId;
+  seatIndex?: number;
   frameIndex: number;
   x: number;
   y: number;
@@ -142,6 +143,7 @@ function seatSprites(seatIndex: number, tick: number, blinking: boolean): Sprite
     chairSprite(seat),
     {
       assetId: VISUAL_ASSET_IDS.buddyIdle,
+      seatIndex,
       // 全員が同時にまばたきしないよう、順番をずらす
       frameIndex: blinking && (tick + seatIndex) % 3 === 0 ? 1 : 0,
       x: seat.x,

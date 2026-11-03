@@ -19,6 +19,7 @@ const ERROR_MESSAGE: Record<string, string> = {
   invalid_title: "薪の名前を1〜60文字に整えてください。",
   task_limit: "今日の薪は20本まで。",
   pending_limit: "いまの薪は5本です。1本終えると、次の薪を置けます。",
+  invalid_buddy_kind: "相棒を選び直してください。",
   invalid_nickname: "ニックネームは1〜12文字で入力してください。",
   nickname_taken: "この名前はすでに使われています。別の名前をお試しください。",
   banned_nickname: "この名前は使えません。別の名前をお試しください。",

@@ -1,0 +1,7 @@
+.picker { margin: 8px 0; padding: 0; border: 0; min-width: 0; }
+.options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.option { display: flex; flex: 1 1 100px; flex-direction: column; align-items: center; gap: 8px; min-height: 44px; padding: 12px 8px; border: 2px solid #756875; border-radius: 8px; cursor: pointer; }
+.option:has(input:checked) { border-color: #f4ead8; box-shadow: inset 0 0 0 2px #f4ead8; }
+.option:has(input:focus-visible) { outline: 3px solid #f4ead8; outline-offset: 4px; }
+.option input { accent-color: #f4ead8; width: 20px; height: 20px; }
+.picture { width: 84px; height: 78px; image-rendering: pixelated; }

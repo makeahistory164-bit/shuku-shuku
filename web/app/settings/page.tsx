@@ -15,15 +15,15 @@ async function Settings() {
   if (!data?.claims) redirect("/login");
   const { data: profile } = await supabase
     .from("profiles")
-    .select("nickname")
+    .select("nickname, buddy_kind")
     .eq("user_id", data.claims.sub)
     .maybeSingle();
 
   return (
     <>
       <section className={styles.form}>
-        <h2>名前を変える</h2>
-        <WelcomeForm initialName={profile?.nickname ?? ""} submitLabel="変更する" />
+        <h2>名前と相棒を変える</h2>
+        <WelcomeForm initialName={profile?.nickname ?? ""} initialKind={profile?.buddy_kind} submitLabel="変更する" />
       </section>
       <section className={styles.form}>
         <h2>ログアウト</h2>

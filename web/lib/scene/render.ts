@@ -1,15 +1,18 @@
 import { GROUND_SHADOW, SCENE_SIZE, STARS, scenePlacement, type SceneFrame } from "@/lib/scene/layout";
-import { PIXEL_SPRITES, SCENE_PIXEL_SIZE, type VisualAssetId } from "@/lib/scene/sprites";
+import { SCENE_PIXEL_SIZE, type VisualAssetId } from "@/lib/scene/sprites";
+
+import { buddySprite } from "./buddy";
+import { buddyKind } from "../buddy";
 
 const STAR_SIZE = 3;
 
 // スプライトは1ドット1ピクセルの画像にしておき、描画時に拡大する
 const spriteCache = new Map<string, HTMLCanvasElement>();
 
-function spriteImage(assetId: VisualAssetId, frameIndex: number): HTMLCanvasElement {
-  const asset = PIXEL_SPRITES[assetId];
+function spriteImage(assetId: VisualAssetId, frameIndex: number, kind?: string): HTMLCanvasElement {
+  const asset = buddySprite(assetId, kind);
   const index = frameIndex % asset.frames.length;
-  const key = `${assetId}:${index}`;
+  const key = `${buddyKind(kind)}:${assetId}:${index}`;
   const cached = spriteCache.get(key);
   if (cached) return cached;
 
@@ -30,7 +33,7 @@ function spriteImage(assetId: VisualAssetId, frameIndex: number): HTMLCanvasElem
   return image;
 }
 
-export function renderScene(canvas: HTMLCanvasElement, scene: SceneFrame, viewport?: { width: number; height: number; availableWidth: number }) {
+export function renderScene(canvas: HTMLCanvasElement, scene: SceneFrame, viewport?: { width: number; height: number; availableWidth: number }, kinds: Readonly<Record<number, string>> = {}) {
   const view = viewport ?? { ...SCENE_SIZE, availableWidth: SCENE_SIZE.width };
   const ratio = window.devicePixelRatio || 1;
   const width = Math.round(view.width * ratio);
@@ -75,7 +78,7 @@ export function renderScene(canvas: HTMLCanvasElement, scene: SceneFrame, viewpo
   context.fillRect(glow.x - glow.radius, glow.y - glow.radius, glow.radius * 2, glow.radius * 2);
 
   scene.sprites.forEach((sprite) => {
-    const image = spriteImage(sprite.assetId, sprite.frameIndex);
+    const image = spriteImage(sprite.assetId, sprite.frameIndex, kinds[sprite.seatIndex ?? 0]);
     const width = image.width * SCENE_PIXEL_SIZE;
     const height = image.height * SCENE_PIXEL_SIZE;
     context.globalAlpha = sprite.opacity ?? 1;

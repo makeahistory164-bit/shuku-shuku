@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FIRE_STATE_LABEL } from "@/lib/labels";
-import { idleSceneFrame, SCENE_SIZE, SEATS, sceneNamePosition, scenePlacement } from "@/lib/scene/layout";
+import { idleSceneFrame, SCENE_SIZE, SEATS, SELF_SEAT, sceneNamePosition, scenePlacement } from "@/lib/scene/layout";
 import { renderScene } from "@/lib/scene/render";
 import type { Seating } from "@/lib/scene/seating";
 import {
@@ -44,9 +44,16 @@ export function CampCanvas({ fireState, animation, onAnimationEnd, seating, self
   const tickRef = useRef(0);
   const onEndRef = useRef(onAnimationEnd);
   const occupiedSeats = useMemo(() => seating.seated.map((person) => person.seat), [seating]);
+  const kinds = useMemo(() => ({
+    ...Object.fromEntries(seating.seated.map(({ userId, seat }) =>
+      [seat, members.find((member) => member.user_id === userId)?.buddy_kind ?? "fox"])),
+    [SELF_SEAT]: members.find((member) => member.user_id === selfId)?.buddy_kind ?? "fox",
+  }), [seating, members, selfId]);
+  const kindsRef = useRef(kinds);
   const occupiedRef = useRef(occupiedSeats);
 
   useEffect(() => {
+    kindsRef.current = kinds;
     viewportRef.current = viewport;
     onEndRef.current = onAnimationEnd;
     tickRef.current = tick;
@@ -92,9 +99,9 @@ export function CampCanvas({ fireState, animation, onAnimationEnd, seating, self
   // 待機中は変化があったときだけ描くので、電力消費を抑えられる
   useEffect(() => {
     if (!animation && canvasRef.current) {
-      renderScene(canvasRef.current, idleSceneFrame({ fireState, tick, blinking, occupiedSeats }), viewport);
+      renderScene(canvasRef.current, idleSceneFrame({ fireState, tick, blinking, occupiedSeats }), viewport, kinds);
     }
-  }, [animation, fireState, tick, blinking, occupiedSeats, viewport]);
+  }, [animation, fireState, tick, blinking, occupiedSeats, viewport, kinds]);
 
   useEffect(() => {
     if (!animation) return;
@@ -116,6 +123,7 @@ export function CampCanvas({ fireState, animation, onAnimationEnd, seating, self
           canvasRef.current,
           completionSceneFrame(animation, elapsed, tickRef.current, occupiedRef.current),
           viewportRef.current,
+          kindsRef.current,
         );
       }
       frame = requestAnimationFrame(draw);

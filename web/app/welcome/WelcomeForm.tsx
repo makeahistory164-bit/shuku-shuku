@@ -4,15 +4,19 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { errorMessage, NICKNAME_MAX_LENGTH } from "@/lib/labels";
 import { createClient } from "@/lib/supabase/client";
+import { BuddyPicker } from "@/components/BuddyPicker";
+import { buddyKind, type BuddyKind } from "@/lib/buddy";
 import styles from "./page.module.css";
 
 interface WelcomeFormProps {
   initialName?: string;
+  initialKind?: string;
   submitLabel?: string;
 }
 
-export function WelcomeForm({ initialName = "", submitLabel = "焚き火へ向かう" }: WelcomeFormProps) {
+export function WelcomeForm({ initialName = "", initialKind, submitLabel = "焚き火へ向かう" }: WelcomeFormProps) {
   const router = useRouter();
+  const [kind, setKind] = useState<BuddyKind>(buddyKind(initialKind));
   const [name, setName] = useState(initialName);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -27,7 +31,14 @@ export function WelcomeForm({ initialName = "", submitLabel = "焚き火へ向�
       setPending(false);
       return;
     }
+    const { error: kindError } = await createClient().rpc("set_buddy_kind", { p_kind: kind });
+    if (kindError) {
+      setError(errorMessage(new Error(kindError.message)));
+      setPending(false);
+      return;
+    }
     router.replace("/");
+    router.refresh();
   }
 
   return (
@@ -42,6 +53,7 @@ export function WelcomeForm({ initialName = "", submitLabel = "焚き火へ向�
         autoComplete="off"
         onChange={(event) => setName(event.target.value)}
       />
+      <BuddyPicker value={kind} onChange={setKind} disabled={pending} />
       {error ? (
         <p role="alert" className={styles.error}>
           {error}

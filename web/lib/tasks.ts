@@ -35,6 +35,7 @@ export interface CompletionResult {
 export interface CampMember {
   user_id: string;
   nickname: string | null;
+  buddy_kind?: string;
 }
 
 export interface CampState {

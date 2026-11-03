@@ -86,7 +86,7 @@ export function completionSceneFrame(
   const phase = phaseAt(elapsed);
   const motionFrame = Math.floor(elapsed / MOTION_FRAME_MS) % 2;
 
-  const buddy: SpriteDraw = { assetId: VISUAL_ASSET_IDS.buddyIdle, frameIndex: 0, x: seat.x, y: seat.y };
+  const buddy: SpriteDraw = { seatIndex: SELF_SEAT, assetId: VISUAL_ASSET_IDS.buddyIdle, frameIndex: 0, x: seat.x, y: seat.y };
   let woodX: number | null = null;
   let woodY = 0;
 
