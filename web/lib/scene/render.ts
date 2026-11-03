@@ -1,5 +1,7 @@
+import type { TimeOfDay } from "../timeOfDay";
 import { GROUND_SHADOW, SCENE_SIZE, STARS, scenePlacement, type SceneFrame } from "@/lib/scene/layout";
 import { SCENE_PIXEL_SIZE, type VisualAssetId } from "@/lib/scene/sprites";
+import type { SmokePuff } from "@/lib/scene/smoke";
 
 import { buddySprite } from "./buddy";
 import { buddyKind } from "../buddy";
@@ -33,7 +35,7 @@ function spriteImage(assetId: VisualAssetId, frameIndex: number, kind?: string):
   return image;
 }
 
-export function renderScene(canvas: HTMLCanvasElement, scene: SceneFrame, viewport?: { width: number; height: number; availableWidth: number }, kinds: Readonly<Record<number, string>> = {}) {
+export function renderScene(canvas: HTMLCanvasElement, scene: SceneFrame, viewport?: { width: number; height: number; availableWidth: number }, kinds: Readonly<Record<number, string>> = {}, time?: TimeOfDay, smoke: readonly SmokePuff[] = []) {
   const view = viewport ?? { ...SCENE_SIZE, availableWidth: SCENE_SIZE.width };
   const ratio = window.devicePixelRatio || 1;
   const width = Math.round(view.width * ratio);
@@ -54,7 +56,7 @@ export function renderScene(canvas: HTMLCanvasElement, scene: SceneFrame, viewpo
   }
   context.imageSmoothingEnabled = false;
 
-  context.fillStyle = "rgba(241, 229, 181, 0.7)";
+  context.fillStyle = `rgba(241, 229, 181, ${0.7 * (time?.stars ?? 1)})`;
   STARS.forEach((star) => context.fillRect(star.x, star.y, STAR_SIZE, STAR_SIZE));
 
   context.fillStyle = "rgba(0, 0, 0, 0.22)";
@@ -72,10 +74,34 @@ export function renderScene(canvas: HTMLCanvasElement, scene: SceneFrame, viewpo
 
   const { glow } = scene;
   const gradient = context.createRadialGradient(glow.x, glow.y, 0, glow.x, glow.y, glow.radius);
-  gradient.addColorStop(0, `rgba(255, 170, 80, ${glow.opacity})`);
+  gradient.addColorStop(0, `rgba(255, 170, 80, ${glow.opacity * (time?.glow ?? 1)})`);
   gradient.addColorStop(1, "rgba(255, 170, 80, 0)");
   context.fillStyle = gradient;
   context.fillRect(glow.x - glow.radius, glow.y - glow.radius, glow.radius * 2, glow.radius * 2);
+
+  // 煙は炎と相棒の後ろに描く。玉が重なるので1つずつは薄くし、空が明るいと少し濃くする
+  const smokeAlpha = 0.16 + 0.14 * (1 - (time?.stars ?? 1));
+  const blob = (x: number, y: number, dots: number) => {
+    const size = dots * SCENE_PIXEL_SIZE;
+    // 大きな玉ほど角を多く欠いて丸く見せる
+    const corner = Math.min(2, Math.floor(dots / 3)) * SCENE_PIXEL_SIZE;
+    context.fillRect(x + corner, y, size - corner * 2, size);
+    if (corner === 0) return;
+    context.fillRect(x, y + corner, size, size - corner * 2);
+    if (corner > SCENE_PIXEL_SIZE) {
+      context.fillRect(x + SCENE_PIXEL_SIZE, y + SCENE_PIXEL_SIZE, size - SCENE_PIXEL_SIZE * 2, size - SCENE_PIXEL_SIZE * 2);
+    }
+  };
+  smoke.forEach((puff) => {
+    context.fillStyle = `rgba(214, 208, 200, ${puff.opacity * smokeAlpha})`;
+    blob(puff.x, puff.y, puff.dots);
+    // 両脇に小さな玉を添えて、もくもくとした形にする
+    const side = Math.max(2, Math.round(puff.dots * 0.6));
+    const offset = Math.round(puff.dots * 0.45) * SCENE_PIXEL_SIZE;
+    const lift = Math.round(puff.dots * 0.3) * SCENE_PIXEL_SIZE;
+    blob(puff.x - offset, puff.y + lift, side);
+    blob(puff.x + puff.dots * SCENE_PIXEL_SIZE - side * SCENE_PIXEL_SIZE + offset, puff.y + lift, side);
+  });
 
   scene.sprites.forEach((sprite) => {
     const image = spriteImage(sprite.assetId, sprite.frameIndex, kinds[sprite.seatIndex ?? 0]);

@@ -6,6 +6,7 @@ import { LegalLinks } from "@/components/LegalLinks";
 import { createClient } from "@/lib/supabase/server";
 import { WelcomeForm } from "@/app/welcome/WelcomeForm";
 import styles from "@/app/welcome/page.module.css";
+import { VolumeForm } from "./VolumeForm";
 import { LeaveButton } from "./LeaveButton";
 
 async function Settings() {
@@ -15,7 +16,7 @@ async function Settings() {
   if (!data?.claims) redirect("/login");
   const { data: profile } = await supabase
     .from("profiles")
-    .select("nickname, buddy_kind")
+    .select("nickname, buddy_kind, volume_ambient, volume_sfx")
     .eq("user_id", data.claims.sub)
     .maybeSingle();
 
@@ -25,6 +26,7 @@ async function Settings() {
         <h2>名前と相棒を変える</h2>
         <WelcomeForm initialName={profile?.nickname ?? ""} initialKind={profile?.buddy_kind} submitLabel="変更する" />
       </section>
+      <VolumeForm ambient={profile?.volume_ambient ?? 0.6} sfx={profile?.volume_sfx ?? 0.8} />
       <section className={styles.form}>
         <h2>ログアウト</h2>
         <form action="/auth/signout" method="post">

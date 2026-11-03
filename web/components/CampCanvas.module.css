@@ -39,7 +39,7 @@
   padding: 4px 2px;
   border: 0;
   border-radius: 6px;
-  background: #17141deF;
+  background: #17141d;
   color: #c9bba6;
   font: inherit;
   font-size: 0.8125rem;
@@ -82,4 +82,10 @@
 
 .caption {
   bottom: 3rem;
+}
+
+.others, .caption:not(:empty) {
+  background: #17141d;
+  padding: 4px 8px;
+  border-radius: 6px;
 }

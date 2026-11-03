@@ -30,6 +30,8 @@ const BACK_ROW_Y = 235;
 export const FIRE_LEFT = CENTER_X - 5 * PX;
 const FIRE_CENTER_X = CENTER_X;
 const STAND_TOP = FIRE_GROUND_Y - 7 * PX;
+/** 煙が生まれる位置（炎の上端の中央） */
+export const SMOKE_ORIGIN = { x: FIRE_LEFT + 5 * PX, y: STAND_TOP - 6 * PX } as const;
 const BUDDY_WIDTH = BUDDY_CANVAS.width * PX;
 // 椅子は相棒の座り位置（キャンバス上の 15, 11 ドット）に合わせて置く
 const CHAIR_OFFSET_X = 15 * PX;

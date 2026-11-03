@@ -11,6 +11,7 @@ import {
   MAX_TASKS_PER_DAY,
   PENDING_NUDGE_COUNT,
 } from "@/lib/labels";
+import { useCampAudio } from "@/lib/useCampAudio";
 import type { CompletionAnimation } from "@/lib/scene/timeline";
 import { assignSeats } from "@/lib/scene/seating";
 import { useCampPresence } from "@/lib/useCampPresence";
@@ -21,7 +22,7 @@ const UNDO_DELETE_MS = 5000;
 // 通知の取りこぼしに備えた定期的な読み直し
 const CAMP_REFRESH_MS = 60000;
 
-export function TodayPanel({ api: injectedApi, selfId, account }: { api?: TaskApi; selfId: string; account?: ReactNode }) {
+export function TodayPanel({ api: injectedApi, selfId, account, volumeAmbient = 0.6, volumeSfx = 0.8 }: { api?: TaskApi; selfId: string; account?: ReactNode; volumeAmbient?: number; volumeSfx?: number }) {
   const api = useMemo(() => injectedApi ?? createTaskApi(), [injectedApi]);
   const [boardOpen, setBoardOpen] = useState(false);
   const [today, setToday] = useState<Today | null>(null);
@@ -34,6 +35,7 @@ export function TodayPanel({ api: injectedApi, selfId, account }: { api?: TaskAp
   const [addAnyway, setAddAnyway] = useState(false);
   const [reportTarget, setReportTarget] = useState<string | null>(null);
   const [reported, setReported] = useState(false);
+  const audio = useCampAudio(camp?.fire_state ?? "ember", volumeAmbient, volumeSfx);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const refresh = useCallback(async () => {
@@ -100,6 +102,7 @@ export function TodayPanel({ api: injectedApi, selfId, account }: { api?: TaskAp
   }, [camp, presence.workingIds, selfId]);
 
   async function handleStartWork() {
+    audio.play("start");
     presence.start();
     await run(() => api.startWork());
     presence.notifyUpdated();
@@ -127,6 +130,7 @@ export function TodayPanel({ api: injectedApi, selfId, account }: { api?: TaskAp
   }
 
   async function handleComplete(id: string) {
+    audio.play("check");
     await run(async () => {
       const result = await api.completeTask(id);
       if (!result) return;
@@ -160,7 +164,7 @@ export function TodayPanel({ api: injectedApi, selfId, account }: { api?: TaskAp
 
   async function handleCreate(title: string) {
     const saved = await run(() => api.createTask(title));
-    if (saved) setAddAnyway(false);
+    if (saved) { setAddAnyway(false); audio.play("stick"); }
     return saved;
   }
 
@@ -207,7 +211,7 @@ export function TodayPanel({ api: injectedApi, selfId, account }: { api?: TaskAp
   const showNudge = canAdd && pendingCount >= PENDING_NUDGE_COUNT;
 
   return (
-    <div className={styles.layout}>
+    <div className={styles.layout} style={{ background: `rgb(${audio.time.sky.join(",")})` }}>
       <header className={styles.campInfo}>
         <p className={styles.brand}>SHUKU SHUKU</p>
         <h1>{camp.name}</h1>
@@ -216,6 +220,9 @@ export function TodayPanel({ api: injectedApi, selfId, account }: { api?: TaskAp
       </header>
       <div className={styles.sceneArea}>
         <CampCanvas
+          timeOfDay={audio.time}
+          onSound={audio.play}
+          onFireGrow={audio.boost}
           fireState={camp.fire_state}
           animation={animation}
           onAnimationEnd={() => setAnimation(null)}
@@ -226,6 +233,9 @@ export function TodayPanel({ api: injectedApi, selfId, account }: { api?: TaskAp
         />
       </div>
       <aside className={styles.board} aria-label="あなたの薪と操作">
+        <button type="button" className={styles.secondary} aria-pressed={audio.enabled} onClick={audio.toggle}>
+          音：{audio.enabled ? "オン" : "オフ"}
+        </button>
         <div className={styles.work}>
           {presence.working ? (
             <button type="button" className={styles.secondary} onClick={presence.stop}>

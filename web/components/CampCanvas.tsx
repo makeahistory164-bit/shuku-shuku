@@ -2,16 +2,20 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FIRE_STATE_LABEL } from "@/lib/labels";
-import { idleSceneFrame, SCENE_SIZE, SEATS, SELF_SEAT, sceneNamePosition, scenePlacement } from "@/lib/scene/layout";
+import { idleSceneFrame, SCENE_SIZE, SEATS, SELF_SEAT, SMOKE_ORIGIN, sceneNamePosition, scenePlacement } from "@/lib/scene/layout";
+import { SMOKE_FRAME_MS, smokePuffs } from "@/lib/scene/smoke";
 import { renderScene } from "@/lib/scene/render";
 import type { Seating } from "@/lib/scene/seating";
 import {
   completionSceneFrame,
+  WALK_AT, FEED_AT, FIRE_AT,
   COMPLETION_TOTAL_MS,
   fireStateAt,
   type CompletionAnimation,
 } from "@/lib/scene/timeline";
 import type { CampMember, FireState } from "@/lib/tasks";
+import type { TimeOfDay } from "@/lib/timeOfDay";
+import type { Sound } from "@/lib/audio";
 import styles from "./CampCanvas.module.css";
 
 const IDLE_MIN_DELAY_MS = 1200;
@@ -20,6 +24,9 @@ const BLINK_MS = 150;
 const HIDDEN_NAME = "名前を整えています";
 
 interface CampCanvasProps {
+  timeOfDay?: TimeOfDay;
+  onSound?: (sound: Sound) => void;
+  onFireGrow?: () => void;
   fireState: FireState;
   animation: CompletionAnimation | null;
   onAnimationEnd: () => void;
@@ -33,7 +40,9 @@ function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export function CampCanvas({ fireState, animation, onAnimationEnd, seating, selfId, members, onReport }: CampCanvasProps) {
+export function CampCanvas({ fireState, animation, onAnimationEnd, seating, selfId, members, onReport, timeOfDay, onSound, onFireGrow }: CampCanvasProps) {
+  const audioRef = useRef({ onSound, onFireGrow });
+  const timeRef = useRef(timeOfDay);
   const stageRef = useRef<HTMLDivElement>(null);
   const safeAreaRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<{ width: number; height: number; availableWidth: number }>({ ...SCENE_SIZE, availableWidth: SCENE_SIZE.width });
@@ -53,6 +62,8 @@ export function CampCanvas({ fireState, animation, onAnimationEnd, seating, self
   const occupiedRef = useRef(occupiedSeats);
 
   useEffect(() => {
+    audioRef.current = { onSound, onFireGrow };
+    timeRef.current = timeOfDay;
     kindsRef.current = kinds;
     viewportRef.current = viewport;
     onEndRef.current = onAnimationEnd;
@@ -96,20 +107,36 @@ export function CampCanvas({ fireState, animation, onAnimationEnd, seating, self
     };
   }, []);
 
-  // 待機中は変化があったときだけ描くので、電力消費を抑えられる
+  // 待機中は煙だけを1秒に10回ほど描き直す。裏のタブでは描かない
   useEffect(() => {
-    if (!animation && canvasRef.current) {
-      renderScene(canvasRef.current, idleSceneFrame({ fireState, tick, blinking, occupiedSeats }), viewport, kinds);
-    }
-  }, [animation, fireState, tick, blinking, occupiedSeats, viewport, kinds]);
+    const canvas = canvasRef.current;
+    if (animation || !canvas) return;
+    const scene = idleSceneFrame({ fireState, tick, blinking, occupiedSeats });
+    const still = prefersReducedMotion();
+    const draw = () =>
+      renderScene(canvas, scene, viewport, kinds, timeOfDay, smokePuffs(fireState, still ? 0 : performance.now(), SMOKE_ORIGIN));
+    draw();
+    if (still) return;
+    const interval = setInterval(() => {
+      if (!document.hidden) draw();
+    }, SMOKE_FRAME_MS);
+    return () => clearInterval(interval);
+  }, [animation, fireState, tick, blinking, occupiedSeats, viewport, kinds, timeOfDay]);
 
   useEffect(() => {
     if (!animation) return;
     if (prefersReducedMotion()) {
+      audioRef.current.onSound?.("wood");
+      audioRef.current.onFireGrow?.();
       onEndRef.current();
       return;
     }
 
+    const timers = [
+      setTimeout(() => audioRef.current.onSound?.("steps"), WALK_AT),
+      setTimeout(() => audioRef.current.onSound?.("wood"), FEED_AT),
+      setTimeout(() => audioRef.current.onFireGrow?.(), FIRE_AT),
+    ];
     // 裏のタブでは止まるが、経過時間で判定するので、戻ったときに最終状態になる
     const startedAt = performance.now();
     let frame = requestAnimationFrame(function draw(now) {
@@ -124,11 +151,13 @@ export function CampCanvas({ fireState, animation, onAnimationEnd, seating, self
           completionSceneFrame(animation, elapsed, tickRef.current, occupiedRef.current),
           viewportRef.current,
           kindsRef.current,
+          timeRef.current,
+          smokePuffs(fireStateAt(animation, elapsed), now, SMOKE_ORIGIN),
         );
       }
       frame = requestAnimationFrame(draw);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => { cancelAnimationFrame(frame); timers.forEach(clearTimeout); };
   }, [animation]);
 
   const placement = scenePlacement(viewport.width, viewport.height, viewport.availableWidth);

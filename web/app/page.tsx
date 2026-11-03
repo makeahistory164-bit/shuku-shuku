@@ -24,7 +24,7 @@ async function Camp() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("nickname")
+    .select("nickname, volume_ambient, volume_sfx")
     .eq("user_id", data.claims.sub)
     .maybeSingle();
   if (!profile?.nickname) redirect("/welcome");
@@ -32,6 +32,8 @@ async function Camp() {
   return (
     <TodayPanel
       selfId={data.claims.sub}
+      volumeAmbient={profile.volume_ambient}
+      volumeSfx={profile.volume_sfx}
       account={
         <div className={styles.account}>
           <span>{profile.nickname}</span>

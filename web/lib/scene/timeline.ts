@@ -21,9 +21,9 @@ const FIRE_MS = 500;
 const CELEBRATE_MS = 500;
 const MOTION_FRAME_MS = 150;
 
-const WALK_AT = PICKUP_MS;
-const FEED_AT = WALK_AT + WALK_MS;
-const FIRE_AT = FEED_AT + FEED_MS;
+export const WALK_AT = PICKUP_MS;
+export const FEED_AT = WALK_AT + WALK_MS;
+export const FIRE_AT = FEED_AT + FEED_MS;
 const CELEBRATE_AT = FIRE_AT + FIRE_MS;
 export const COMPLETION_TOTAL_MS = CELEBRATE_AT + CELEBRATE_MS;
 
