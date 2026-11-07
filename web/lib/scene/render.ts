@@ -1,20 +1,20 @@
 import type { TimeOfDay } from "../timeOfDay";
-import { GROUND_SHADOW, SCENE_SIZE, STARS, scenePlacement, type SceneFrame } from "@/lib/scene/layout";
+import { SCENE_SIZE, scenePlacement, type SceneFrame } from "@/lib/scene/layout";
 import { SCENE_PIXEL_SIZE, type VisualAssetId } from "@/lib/scene/sprites";
 import type { SmokePuff } from "@/lib/scene/smoke";
 
 import { buddySprite } from "./buddy";
 import { buddyKind } from "../buddy";
 
-const STAR_SIZE = 3;
+import { forestPalette, forestImage } from "./forest";
 
 // スプライトは1ドット1ピクセルの画像にしておき、描画時に拡大する
 const spriteCache = new Map<string, HTMLCanvasElement>();
 
-function spriteImage(assetId: VisualAssetId, frameIndex: number, kind?: string): HTMLCanvasElement {
+function spriteImage(assetId: VisualAssetId, frameIndex: number, kind?: string, shade = 0, forest = "rgb(20,26,22)"): HTMLCanvasElement {
   const asset = buddySprite(assetId, kind);
   const index = frameIndex % asset.frames.length;
-  const key = `${buddyKind(kind)}:${assetId}:${index}`;
+  const key = `${buddyKind(kind)}:${assetId}:${index}:${shade}:${shade ? forest : ""}`;
   const cached = spriteCache.get(key);
   if (cached) return cached;
 
@@ -23,20 +23,23 @@ function spriteImage(assetId: VisualAssetId, frameIndex: number, kind?: string):
   image.width = Math.max(...frame.map((row) => row.length));
   image.height = frame.length;
   const context = image.getContext("2d")!;
+  const target = forest.match(/\d+/g)!.map(Number);
   frame.forEach((row, y) => {
     [...row].forEach((token, x) => {
       const color = asset.palette[token];
       if (!color || color === "transparent") return;
-      context.fillStyle = color;
+      context.fillStyle = shade ? `rgb(${[1, 3, 5].map((offset, i) => Math.round(parseInt(color.slice(offset, offset + 2), 16) * (1 - shade) + target[i] * shade)).join(",")})` : color;
       context.fillRect(x, y, 1, 1);
     });
   });
+  if (spriteCache.size > 400) spriteCache.clear();
   spriteCache.set(key, image);
   return image;
 }
 
 export function renderScene(canvas: HTMLCanvasElement, scene: SceneFrame, viewport?: { width: number; height: number; availableWidth: number }, kinds: Readonly<Record<number, string>> = {}, time?: TimeOfDay, smoke: readonly SmokePuff[] = []) {
   const view = viewport ?? { ...SCENE_SIZE, availableWidth: SCENE_SIZE.width };
+  if (view.width <= 0 || view.height <= 0 || view.availableWidth <= 0) return;
   const ratio = window.devicePixelRatio || 1;
   const width = Math.round(view.width * ratio);
   const height = Math.round(view.height * ratio);
@@ -49,28 +52,14 @@ export function renderScene(canvas: HTMLCanvasElement, scene: SceneFrame, viewpo
   if (!context) return;
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
   context.clearRect(0, 0, view.width, view.height);
+  context.imageSmoothingEnabled = false;
+  context.drawImage(forestImage(canvas, view, ratio, time, !!viewport), 0, 0, view.width, view.height);
   if (viewport) {
     const placement = scenePlacement(view.width, view.height, view.availableWidth);
     context.translate(placement.x, placement.y);
     context.scale(placement.scale, placement.scale);
   }
   context.imageSmoothingEnabled = false;
-
-  context.fillStyle = `rgba(241, 229, 181, ${0.7 * (time?.stars ?? 1)})`;
-  STARS.forEach((star) => context.fillRect(star.x, star.y, STAR_SIZE, STAR_SIZE));
-
-  context.fillStyle = "rgba(0, 0, 0, 0.22)";
-  context.beginPath();
-  context.ellipse(
-    GROUND_SHADOW.x,
-    GROUND_SHADOW.y,
-    GROUND_SHADOW.radiusX,
-    GROUND_SHADOW.radiusY,
-    0,
-    0,
-    Math.PI * 2,
-  );
-  context.fill();
 
   const { glow } = scene;
   const gradient = context.createRadialGradient(glow.x, glow.y, 0, glow.x, glow.y, glow.radius);
@@ -103,10 +92,12 @@ export function renderScene(canvas: HTMLCanvasElement, scene: SceneFrame, viewpo
     blob(puff.x + puff.dots * SCENE_PIXEL_SIZE - side * SCENE_PIXEL_SIZE + offset, puff.y + lift, side);
   });
 
+  const forestColor = time ? forestPalette(time).mid : undefined;
+  const shadeStrength = 1 + 0.2 * (time?.stars ?? 1);
   scene.sprites.forEach((sprite) => {
-    const image = spriteImage(sprite.assetId, sprite.frameIndex, kinds[sprite.seatIndex ?? 0]);
-    const width = image.width * SCENE_PIXEL_SIZE;
-    const height = image.height * SCENE_PIXEL_SIZE;
+    const image = spriteImage(sprite.assetId, sprite.frameIndex, kinds[sprite.seatIndex ?? 0], (sprite.shade ?? 0) * shadeStrength, forestColor);
+    const width = image.width * (sprite.pixelSize ?? SCENE_PIXEL_SIZE);
+    const height = image.height * (sprite.pixelSize ?? SCENE_PIXEL_SIZE);
     context.globalAlpha = sprite.opacity ?? 1;
     if (sprite.flip) {
       context.save();

@@ -70,7 +70,7 @@ describe("薪をくべる演出", () => {
     const { sprites } = completionSceneFrame(animation, 500, 0, [SELF_SEAT, 1]);
     const buddies = sprites.filter((s) => s.assetId.startsWith("visual.buddy"));
     expect(buddies).toHaveLength(2);
-    expect(buddies.some((s) => s.x === SEATS[1].x && s.flip)).toBe(true);
+    expect(buddies.some((s) => s.x === SEATS[1].x && s.flip === SEATS[1].flip)).toBe(true);
   });
 
   it("相棒の絵はどの場面でもデータが存在する", () => {
@@ -78,4 +78,23 @@ describe("薪をくべる演出", () => {
       expect(PIXEL_SPRITES[buddyOf(elapsed).assetId]).toBeDefined();
     }
   });
+  it("火が育つ間に席へ戻り、席で喜ぶ", () => {
+    expect(buddyOf(1900).assetId).toBe(VISUAL_ASSET_IDS.buddyWalk);
+    expect(buddyOf(2250).x).toBeGreaterThan(buddyOf(1900).x);
+    expect(buddyOf(2300).x).toBe(SEATS[SELF_SEAT].x);
+  });
+
+  it("44人いても輪の内側を通り、他の人の足元を横切らず、描画順を保つ", () => {
+    for (let elapsed = 0; elapsed < COMPLETION_TOTAL_MS; elapsed += 30) {
+      const sprites = completionSceneFrame(animation, elapsed, 0, SEATS.map((_, index) => index)).sprites;
+      const buddy = sprites.find((sprite) => sprite.seatIndex === SELF_SEAT)!;
+      for (const other of SEATS.slice(1)) {
+        const distance = Math.hypot(buddy.x + 42 - other.x - 14 * other.pixelSize, buddy.groundY! - other.groundY);
+        expect(distance).toBeGreaterThan(35);
+      }
+      const depths = sprites.map((sprite) => sprite.groundY ?? 246);
+      expect(depths).toEqual([...depths].sort((a, b) => a - b));
+    }
+  });
+
 });

@@ -7,44 +7,22 @@ import {
 } from "@/lib/scene/sprites";
 import type { FireState } from "@/lib/tasks";
 
-export const SCENE_SIZE = { width: 640, height: 330 } as const;
-// 板を避けた範囲に、縦横比を保って火と相棒を配置する。
+export const SCENE_SIZE = { width: 640, height: 440 } as const;
+export const MAX_SEATS = 44;
+export const INNER_SEATS = 8;
+
+// 板の下に外側の森と席を広げても、内側の輪と火は板の左に収める。
 export function scenePlacement(width: number, height: number, availableWidth = width) {
-  const scale = Math.min(availableWidth / SCENE_SIZE.width, height * 0.76 / SCENE_SIZE.height);
-  // 足元の名前ボタン（44px）と、狭い窓でずらす前列の名前も下端に収める。
-  const nameBottom = Math.max((FIRE_GROUND_Y + 2) * scale, (BACK_ROW_Y + 2) * scale + 48) + 44;
-  return {
-    scale,
-    x: (availableWidth - SCENE_SIZE.width * scale) / 2,
-    y: Math.min(height * 0.88 - SCENE_SIZE.height * scale, height - nameBottom),
-  };
+  const scale = Math.max(0.01, Math.min(width / 640, availableWidth / 560, Math.max(1, height - 32) / 440));
+  return { scale, x: Math.max(0, (availableWidth - 640 * scale) / 2), y: Math.max(0, (height - 440 * scale) / 2), availableWidth };
 }
 
-export const MAX_SEATS = 8;
-
-const CENTER_X = SCENE_SIZE.width / 2;
-// 手前の列と焚き火の地面の高さ（シーン上端からの距離）
-export const FIRE_GROUND_Y = 300;
-const BACK_ROW_Y = 235;
-
+const CENTER_X = 320;
+export const FIRE_GROUND_Y = 250;
 export const FIRE_LEFT = CENTER_X - 5 * PX;
 const FIRE_CENTER_X = CENTER_X;
 const STAND_TOP = FIRE_GROUND_Y - 7 * PX;
-/** 煙が生まれる位置（炎の上端の中央） */
-export const SMOKE_ORIGIN = { x: FIRE_LEFT + 5 * PX, y: STAND_TOP - 6 * PX } as const;
-const BUDDY_WIDTH = BUDDY_CANVAS.width * PX;
-// 椅子は相棒の座り位置（キャンバス上の 15, 11 ドット）に合わせて置く
-const CHAIR_OFFSET_X = 15 * PX;
-const CHAIR_WIDTH = 9 * PX;
-
-export const STARS = [
-  { x: 62, y: 38 },
-  { x: 180, y: 90 },
-  { x: 420, y: 28 },
-  { x: SCENE_SIZE.width - 75, y: 78 },
-] as const;
-
-export const GROUND_SHADOW = { x: CENTER_X, y: FIRE_GROUND_Y + 6, radiusX: 300, radiusY: 22 } as const;
+export const SMOKE_ORIGIN = { x: CENTER_X, y: STAND_TOP - 6 * PX } as const;
 
 const GLOW: Record<FireState, { radius: number; opacity: number }> = {
   ember: { radius: 60, opacity: 0.32 },
@@ -56,53 +34,61 @@ const GLOW: Record<FireState, { radius: number; opacity: number }> = {
 export interface Seat {
   x: number;
   groundY: number;
-  // 左側の席は、焚き火の方を向くよう左右反転する
   flip: boolean;
+  pixelSize: number;
+  shade: number;
+  ring: number;
 }
 
-const RIGHT_SIDE = [
-  { x: FIRE_LEFT + 14 * PX, groundY: FIRE_GROUND_Y },
-  { x: FIRE_LEFT + 48 * PX, groundY: FIRE_GROUND_Y },
-  { x: FIRE_LEFT + 22 * PX, groundY: BACK_ROW_Y },
-  { x: FIRE_LEFT + 56 * PX, groundY: BACK_ROW_Y },
-];
-
-function mirrorX(x: number) {
-  return 2 * CENTER_X - x - BUDDY_WIDTH;
-}
-
-// 配列の順に席を埋める。先頭は自分の席で、薪をくべる演出の起点になる
-export const SEATS: readonly Seat[] = RIGHT_SIDE.flatMap((seat) => [
-  { ...seat, flip: false },
-  { x: mirrorX(seat.x), groundY: seat.groundY, flip: true },
-]);
-
+// 試作と同じ並べ方。相棒どうしが重なりすぎないよう、輪は試作より広げている。先頭は内側の右手前。
+const RINGS = [
+  [8, 175, 72, 0.6, 3, 0],
+  [14, 252, 118, 0.42, 2, 0.25],
+  [22, 304, 168, 0.3, 1, 0.45],
+] as const;
+export const SEATS: readonly Seat[] = RINGS.flatMap(([count, rx, ry, gap, pixelSize, shade], ring) =>
+  Array.from({ length: count }, (_, i) => {
+    const angle = gap + (Math.PI * 2 - gap * 2) * i / (count - 1);
+    const center = CENTER_X + Math.sin(angle) * rx;
+    return { x: Math.round(center - 14 * pixelSize), groundY: Math.round(FIRE_GROUND_Y + Math.cos(angle) * ry), flip: center < CENTER_X, pixelSize, shade, ring };
+  }),
+);
 export const SELF_SEAT = 0;
 
+// 席を埋める順番。内側の輪から、手前の左右を交互に埋めて奥へ進む（片側にかたよらないように）
+export const SEAT_ORDER: readonly number[] = RINGS.flatMap(([count], ring) => {
+  const start = RINGS.slice(0, ring).reduce((sum, [n]) => sum + n, 0);
+  return Array.from({ length: count }, (_, i) => start + (i % 2 === 0 ? i / 2 : count - 1 - (i - 1) / 2));
+});
+
 export function seatBuddyTop(seat: Seat) {
-  // キャンバス最下段は空行なので1ドット下げて足元を地面に合わせる
-  return seat.groundY - (BUDDY_CANVAS.height - 1) * PX;
+  return seat.groundY - (BUDDY_CANVAS.height - 1) * seat.pixelSize;
 }
 
-// 名前の表示位置。Canvas の外の HTML で重ねるため、シーンに対する割合で返す
-export function seatNamePosition(seat: Seat) {
-  return {
-    left: ((seat.x + BUDDY_WIDTH / 2) / SCENE_SIZE.width) * 100,
-    top: ((seat.groundY + 2) / SCENE_SIZE.height) * 100,
-  };
-}
-
-// 狭い窓でも前後の列の44pxの名前ボタンが重ならないようにする。
+// 名前は足元に固定し、文字の大きさは窓幅によらず保つ。
 export function sceneNamePosition(seat: Seat, placement: ReturnType<typeof scenePlacement>) {
-  const position = seatNamePosition(seat);
-  const backNameY = placement.y + (BACK_ROW_Y + 2) * placement.scale;
   return {
-    left: placement.x + position.left / 100 * SCENE_SIZE.width * placement.scale,
-    top: seat.groundY === FIRE_GROUND_Y
-      ? Math.max(placement.y + position.top / 100 * SCENE_SIZE.height * placement.scale, backNameY + 48)
-      : backNameY,
-    width: Math.max(44, SCENE_SIZE.width * placement.scale * 0.15),
+    left: placement.x + (seat.x + 14 * seat.pixelSize) * placement.scale,
+    top: placement.y + (seat.groundY + 2) * placement.scale,
+    width: Math.min(96, Math.max(72, 84 * placement.scale)),
+    height: 20,
   };
+}
+
+// 自分、手前の順に場所を確保し、ぶつかる奥の名前を隠す。
+export function visibleSceneNames(seats: readonly number[], placement: ReturnType<typeof scenePlacement>, selfSeat?: number) {
+  const visible: number[] = [];
+  const ordered = [...seats].sort((a, b) =>
+    a === selfSeat ? -1 : b === selfSeat ? 1 : SEATS[b].groundY - SEATS[a].groundY);
+  for (const index of ordered) {
+    const name = sceneNamePosition(SEATS[index], placement);
+    const fits = name.left - name.width / 2 >= 0 && name.left + name.width / 2 <= placement.availableWidth && name.top >= 0 && name.top + name.height <= placement.y + SCENE_SIZE.height * placement.scale + 16;
+    if ((fits || index === selfSeat) && !visible.some((other) => {
+      const box = sceneNamePosition(SEATS[other], placement);
+      return Math.abs(name.left - box.left) < (name.width + box.width) / 2 + 2 && Math.abs(name.top - box.top) < name.height + 2;
+    })) visible.push(index);
+  }
+  return visible;
 }
 
 export interface SpriteDraw {
@@ -112,6 +98,9 @@ export interface SpriteDraw {
   x: number;
   y: number;
   opacity?: number;
+  pixelSize?: number;
+  shade?: number;
+  groundY?: number;
   flip?: boolean;
 }
 
@@ -133,9 +122,12 @@ export function chairSprite(seat: Seat): SpriteDraw {
   return {
     assetId: VISUAL_ASSET_IDS.chair,
     frameIndex: 0,
-    x: seat.flip ? seat.x + BUDDY_WIDTH - CHAIR_OFFSET_X - CHAIR_WIDTH : seat.x + CHAIR_OFFSET_X,
-    y: seat.groundY - 14 * PX,
+    x: seat.flip ? seat.x + (28 - 15 - 9) * seat.pixelSize : seat.x + 15 * seat.pixelSize,
+    y: seat.groundY - 14 * seat.pixelSize,
     flip: seat.flip,
+    pixelSize: seat.pixelSize,
+    shade: seat.shade,
+    groundY: seat.groundY,
   };
 }
 
@@ -151,15 +143,18 @@ function seatSprites(seatIndex: number, tick: number, blinking: boolean): Sprite
       x: seat.x,
       y: seatBuddyTop(seat),
       flip: seat.flip,
+      pixelSize: seat.pixelSize,
+      shade: seat.shade,
+      groundY: seat.groundY,
     },
   ];
 }
 
 export function fireSprites(fireState: FireState, tick: number): SpriteDraw[] {
   return [
-    { assetId: VISUAL_ASSET_IDS.fireStand, frameIndex: 0, x: FIRE_LEFT, y: STAND_TOP },
+    { assetId: VISUAL_ASSET_IDS.fireStand, frameIndex: 0, x: FIRE_LEFT, y: STAND_TOP, groundY: FIRE_GROUND_Y - 4 },
     // 炎スプライトは9段で下揃えのため、台の上端に乗る
-    { assetId: getFireVisualAssetId(fireState), frameIndex: tick % 2, x: FIRE_LEFT, y: STAND_TOP - 9 * PX },
+    { assetId: getFireVisualAssetId(fireState), frameIndex: tick % 2, x: FIRE_LEFT, y: STAND_TOP - 9 * PX, groundY: FIRE_GROUND_Y - 4 },
   ];
 }
 
@@ -167,15 +162,14 @@ export function fireGlow(fireState: FireState) {
   return { x: FIRE_CENTER_X, y: STAND_TOP - 4 * PX, ...GLOW[fireState] };
 }
 
-// 奥の列 → 焚き火 → 手前の列 の順に描く。席の番号順に左右を交互に埋める
-export function idleSceneFrame({ fireState, tick, blinking, occupiedSeats }: IdleState): SceneFrame {
-  const seatsIn = (row: number) =>
-    occupiedSeats
-      .filter((index) => SEATS[index].groundY === row)
-      .flatMap((index) => seatSprites(index, tick, blinking));
+// 椅子と相棒を同じ足元で並べ、火もその順番に含める。
+export function depthSort(sprites: SpriteDraw[]) {
+  return sprites.sort((a, b) => (a.groundY ?? FIRE_GROUND_Y - 4) - (b.groundY ?? FIRE_GROUND_Y - 4));
+}
 
+export function idleSceneFrame({ fireState, tick, blinking, occupiedSeats }: IdleState): SceneFrame {
   return {
     glow: fireGlow(fireState),
-    sprites: [...seatsIn(BACK_ROW_Y), ...fireSprites(fireState, tick), ...seatsIn(FIRE_GROUND_Y)],
+    sprites: depthSort([...occupiedSeats.flatMap((index) => seatSprites(index, tick, blinking)), ...fireSprites(fireState, tick)]),
   };
 }

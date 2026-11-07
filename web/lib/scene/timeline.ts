@@ -1,5 +1,6 @@
 import {
   chairSprite,
+  depthSort,
   FIRE_GROUND_Y,
   FIRE_LEFT,
   idleSceneFrame,
@@ -27,8 +28,8 @@ export const FIRE_AT = FEED_AT + FEED_MS;
 const CELEBRATE_AT = FIRE_AT + FIRE_MS;
 export const COMPLETION_TOTAL_MS = CELEBRATE_AT + CELEBRATE_MS;
 
-// 自分の席からの差分。右の画面外寄りから歩いてきて、焚き火台の手前でかがむ
-const BUDDY_PICKUP_X = 40 * PX;
+// 自分の席から輪の内側を通り、焚き火台の右でかがむ
+const BUDDY_PICKUP_X = 0;
 const BUDDY_FEED_X = FIRE_LEFT + 8 * PX - SEATS[SELF_SEAT].x;
 const WOOD_DROP_MS = 300;
 const WOOD_DROP_X = -7 * PX;
@@ -93,31 +94,41 @@ export function completionSceneFrame(
   if (phase === "pickup" || phase === "walk") {
     buddy.assetId = phase === "walk" ? VISUAL_ASSET_IDS.buddyWalk : VISUAL_ASSET_IDS.buddyCarryMedium;
     buddy.frameIndex = phase === "walk" ? motionFrame : 0;
-    buddy.x = seat.x + snap(lerp(BUDDY_PICKUP_X, BUDDY_FEED_X, (elapsed - WALK_AT) / WALK_MS));
+    const progress = clamp01((elapsed - WALK_AT) / WALK_MS);
+    buddy.x = seat.x + snap(lerp(BUDDY_PICKUP_X, BUDDY_FEED_X, progress));
+    buddy.y = seat.y + snap(lerp(0, FIRE_GROUND_Y - selfSeat.groundY, progress * progress));
     woodX = buddy.x;
     // 手の上に乗せる（キャンバス下端から10ドット）
     woodY = buddy.y + (BUDDY_CANVAS_HEIGHT - 10 - 5) * PX;
-  } else if (phase === "feed" || phase === "fire") {
+  } else if (phase === "feed") {
     buddy.assetId = VISUAL_ASSET_IDS.buddyFeed;
     buddy.x = seat.x + BUDDY_FEED_X;
+    buddy.y = seat.y + FIRE_GROUND_Y - selfSeat.groundY;
     const dropElapsed = elapsed - FEED_AT;
     if (dropElapsed < WOOD_DROP_MS) {
       const progress = dropElapsed / WOOD_DROP_MS;
       woodX = buddy.x + PX + snap(lerp(0, WOOD_DROP_X, progress));
       woodY = buddy.y + (BUDDY_CANVAS_HEIGHT - 11 - 5) * PX + snap(lerp(0, WOOD_DROP_Y, progress));
     }
+  } else if (phase === "fire") {
+    const progress = 1 - clamp01((elapsed - FIRE_AT) / FIRE_MS);
+    buddy.assetId = VISUAL_ASSET_IDS.buddyWalk;
+    buddy.frameIndex = motionFrame;
+    buddy.flip = true;
+    buddy.x = seat.x + snap(lerp(0, BUDDY_FEED_X, progress));
+    buddy.y = seat.y + snap(lerp(0, FIRE_GROUND_Y - selfSeat.groundY, progress * progress));
   } else {
     buddy.assetId = VISUAL_ASSET_IDS.buddyCelebrate;
     buddy.frameIndex = motionFrame;
     const progress = (elapsed - CELEBRATE_AT) / CELEBRATE_MS;
-    buddy.x = seat.x + snap(lerp(BUDDY_FEED_X, 0, progress));
     buddy.y = seat.y - snap(CELEBRATE_HOP * Math.sin(clamp01(progress) * Math.PI));
   }
 
   const selfChair = occupiedSeats.includes(SELF_SEAT) ? [chairSprite(selfSeat)] : [];
+  buddy.groundY = buddy.y + 25 * PX;
   const sprites = [...idle.sprites, ...selfChair, buddy];
   if (woodX !== null) {
-    sprites.push({ assetId: VISUAL_ASSET_IDS.woodMedium, frameIndex: 0, x: woodX, y: woodY });
+    sprites.push({ assetId: VISUAL_ASSET_IDS.woodMedium, frameIndex: 0, x: woodX, y: woodY, groundY: selfSeat.groundY + (buddy.y - seat.y) + 0.1 });
   }
 
   // 薪が火に入ってから炎が変わるまで、火の粉を上げる
@@ -139,6 +150,6 @@ export function completionSceneFrame(
 
   return {
     glow: { ...idle.glow, radius: Math.min(idle.glow.radius * bump, SCENE_SIZE.width / 2) },
-    sprites,
+    sprites: depthSort(sprites),
   };
 }

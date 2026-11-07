@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FIRE_STATE_LABEL } from "@/lib/labels";
-import { idleSceneFrame, SCENE_SIZE, SEATS, SELF_SEAT, SMOKE_ORIGIN, sceneNamePosition, scenePlacement } from "@/lib/scene/layout";
+import { INNER_SEATS, idleSceneFrame, SCENE_SIZE, SEATS, SELF_SEAT, SMOKE_ORIGIN, sceneNamePosition, scenePlacement, visibleSceneNames } from "@/lib/scene/layout";
 import { SMOKE_FRAME_MS, smokePuffs } from "@/lib/scene/smoke";
 import { renderScene } from "@/lib/scene/render";
 import type { Seating } from "@/lib/scene/seating";
@@ -33,14 +33,14 @@ interface CampCanvasProps {
   seating: Seating;
   selfId: string | null;
   members: readonly CampMember[];
-  onReport: (userId: string) => void;
+  onReport?: (userId: string) => void;
 }
 
 function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export function CampCanvas({ fireState, animation, onAnimationEnd, seating, selfId, members, onReport, timeOfDay, onSound, onFireGrow }: CampCanvasProps) {
+export function CampCanvas({ fireState, animation, onAnimationEnd, seating, selfId, members, timeOfDay, onSound, onFireGrow }: CampCanvasProps) {
   const audioRef = useRef({ onSound, onFireGrow });
   const timeRef = useRef(timeOfDay);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -162,7 +162,8 @@ export function CampCanvas({ fireState, animation, onAnimationEnd, seating, self
 
   const placement = scenePlacement(viewport.width, viewport.height, viewport.availableWidth);
   const label = animation ? fireStateAt(animation, COMPLETION_TOTAL_MS) : fireState;
-  const nicknameOf = (userId: string) => members.find((member) => member.user_id === userId)?.nickname;
+  const innerPeople = seating.seated.filter(({ seat }) => seat < INNER_SEATS);
+  const visibleNames = visibleSceneNames(innerPeople.map(({ seat }) => seat), placement, innerPeople.find(({ userId }) => userId === selfId)?.seat);
   const nameOf = (userId: string) => members.find((member) => member.user_id === userId)?.nickname ?? HIDDEN_NAME;
 
   return (
@@ -180,37 +181,15 @@ export function CampCanvas({ fireState, animation, onAnimationEnd, seating, self
           }}
         />
         <div className={styles.names} aria-label="焚き火を囲む相棒">
-          {seating.seated.map(({ userId, seat }) => {
-            const style = sceneNamePosition(SEATS[seat], placement);
-            if (userId === selfId || !nicknameOf(userId)) {
-              return (
-                <span
-                  key={userId}
-                  style={style}
-                  title={nameOf(userId)}
-                  className={userId === selfId ? `${styles.name} ${styles.self}` : styles.name}
-                >
-                  {nameOf(userId)}
-                </span>
-              );
-            }
-            // 他の人の名前を押すと、通報の確認を出す
-            return (
-              <button
-                key={userId}
-                style={style}
-                title={nameOf(userId)}
-                type="button"
-                className={`${styles.name} ${styles.nameButton}`}
-                aria-label={`${nameOf(userId)}の名前を通報する`}
-                onClick={() => onReport(userId)}
-              >
-                {nameOf(userId)}
-              </button>
-            );
-          })}
+          {innerPeople.filter(({ seat }) => visibleNames.includes(seat)).map(({ userId, seat }) => (
+            <span key={userId} style={sceneNamePosition(SEATS[seat], placement)}
+              title={nameOf(userId)} className={userId === selfId ? `${styles.name} ${styles.self}` : styles.name}>
+              {nameOf(userId)}
+            </span>
+          ))}
         </div>
       </div>
+      <div className={styles.status}>
       {seating.overflowCount > 0 ? <p className={styles.others}>ほか{seating.overflowCount}人</p> : null}
       <p className={styles.caption} aria-live="polite">
         {animation
@@ -219,6 +198,7 @@ export function CampCanvas({ fireState, animation, onAnimationEnd, seating, self
             : "薪が火になりました。"
           : ""}
       </p>
+      </div>
     </div>
   );
 }

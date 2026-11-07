@@ -24,6 +24,7 @@ const CAMP_REFRESH_MS = 60000;
 
 export function TodayPanel({ api: injectedApi, selfId, account, volumeAmbient = 0.6, volumeSfx = 0.8 }: { api?: TaskApi; selfId: string; account?: ReactNode; volumeAmbient?: number; volumeSfx?: number }) {
   const api = useMemo(() => injectedApi ?? createTaskApi(), [injectedApi]);
+  const [peopleOpen, setPeopleOpen] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
   const [today, setToday] = useState<Today | null>(null);
   const [camp, setCamp] = useState<CampState | null>(null);
@@ -94,6 +95,8 @@ export function TodayPanel({ api: injectedApi, selfId, account, volumeAmbient = 
     selfId,
     onCampUpdated: () => void refreshCamp(),
   });
+
+  const workingMembers = useMemo(() => camp?.members.filter((member) => presence.workingIds.includes(member.user_id)) ?? [], [camp, presence.workingIds]);
 
   // Presence の内容は信用せず、キャンプのメンバーだけを表示する
   const seating = useMemo(() => {
@@ -229,7 +232,6 @@ export function TodayPanel({ api: injectedApi, selfId, account, volumeAmbient = 
           seating={seating}
           selfId={selfId}
           members={camp.members}
-          onReport={startReport}
         />
       </div>
       <aside className={styles.board} aria-label="あなたの薪と操作">
@@ -272,6 +274,21 @@ export function TodayPanel({ api: injectedApi, selfId, account, volumeAmbient = 
             </label>
           ) : <p className={styles.muted}>次の薪はありません。「薪をすべて見る」から薪を置けます。</p>}
         </div>
+        <button type="button" className={styles.secondary} aria-expanded={peopleOpen}
+          aria-controls="camp-people" onClick={() => setPeopleOpen((open) => !open)}>
+          いま焚き火にいる人（{workingMembers.length}人）
+        </button>
+        <ul id="camp-people" className={styles.people} hidden={!peopleOpen}>
+          {workingMembers.map((member) => (
+            <li key={member.user_id} className={styles.person}>
+              <span>{member.nickname ?? "名前を整えています"}{member.user_id === selfId ? "（あなた）" : ""}</span>
+              {member.user_id !== selfId && member.nickname ? (
+                <button type="button" className={styles.secondary} aria-label={`${member.nickname}を通報`}
+                  onClick={() => startReport(member.user_id)}>通報</button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
         {reportTarget ? (
           <div className={styles.undo} role="alertdialog" aria-label="名前の通報">
             <span>

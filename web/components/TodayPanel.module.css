@@ -298,3 +298,23 @@ p.muted,
 .taskActions, .formActions, .undo {
   flex-wrap: wrap;
 }
+
+.people {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.person {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+}
+.person span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.person button {
+  flex-shrink: 0;
+}

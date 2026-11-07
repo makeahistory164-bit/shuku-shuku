@@ -1,4 +1,4 @@
-import { MAX_SEATS, SELF_SEAT } from "@/lib/scene/layout";
+import { SEAT_ORDER, SELF_SEAT } from "@/lib/scene/layout";
 
 export interface SeatedPerson {
   userId: string;
@@ -15,7 +15,7 @@ export function assignSeats(workingUserIds: readonly string[], selfId: string | 
   const others = workingUserIds.filter((id) => id !== selfId).sort();
   const selfWorking = selfId !== null && workingUserIds.includes(selfId);
   const seated: SeatedPerson[] = selfWorking ? [{ userId: selfId, seat: SELF_SEAT }] : [];
-  const freeSeats = Array.from({ length: MAX_SEATS }, (_, index) => index).filter((seat) => seat !== SELF_SEAT);
+  const freeSeats = SEAT_ORDER.filter((seat) => seat !== SELF_SEAT);
 
   others.slice(0, freeSeats.length).forEach((userId, index) => {
     seated.push({ userId, seat: freeSeats[index] });
