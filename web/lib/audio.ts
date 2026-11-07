@@ -1,5 +1,4 @@
 import type { FireState } from "./tasks";
-import type { TimeOfDay } from "./timeOfDay";
 
 export type Sound = "start" | "check" | "stick" | "steps" | "wood";
 const EFFECTS: Sound[] = ["start", "check", "stick", "steps", "wood"];
@@ -9,7 +8,7 @@ export class CampAudio {
   private context = new AudioContext();
   private ambient = this.context.createGain();
   private sfx = this.context.createGain();
-  private channels = { fire: this.context.createGain(), birds: this.context.createGain(), owl: this.context.createGain() };
+  private channels = { fire: this.context.createGain() };
   private buffers = new Map<string, Promise<AudioBuffer>>();
   private loops = new Set<string>();
   private disposed = false;
@@ -70,19 +69,15 @@ export class CampAudio {
 
   }
 
-  update(enabled: boolean, ambient: number, sfx: number, state: FireState, time: TimeOfDay) {
+  update(enabled: boolean, ambient: number, sfx: number, state: FireState) {
     this.enabled = enabled;
     this.ramp(this.ambient, enabled ? ambient : 0);
     this.ramp(this.sfx, enabled ? sfx : 0);
     this.fire = FIRE_VOLUME[state];
     this.changeFire();
-    this.ramp(this.channels.birds, time.birds, 2);
-    this.ramp(this.channels.owl, time.owl, 2);
     if (!enabled) return;
     EFFECTS.forEach((sound) => { void this.load(sound).catch(() => {}); });
     void this.loop("fire");
-    if (time.birds > 0) void this.loop("birds");
-    if (time.owl > 0) void this.loop("owl");
   }
 
   private changeFire() {

@@ -52,8 +52,8 @@ export function useCampAudio(fireState: FireState, ambient: number, sfx: number)
   }, []);
 
   useEffect(() => {
-    engine.current?.update(enabled, ambient, sfx, fireState, time);
-  }, [enabled, ambient, sfx, fireState, time]);
+    engine.current?.update(enabled, ambient, sfx, fireState);
+  }, [enabled, ambient, sfx, fireState]);
 
   function toggle() {
     const next = !enabled;
@@ -61,7 +61,7 @@ export function useCampAudio(fireState: FireState, ambient: number, sfx: number)
     if (next) void turnOn();
     else {
       generation.current++;
-      engine.current?.update(false, ambient, sfx, fireState, time);
+      engine.current?.update(false, ambient, sfx, fireState);
       setEnabled(false);
     }
   }

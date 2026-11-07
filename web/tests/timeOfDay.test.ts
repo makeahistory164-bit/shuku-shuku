@@ -1,12 +1,8 @@
 import { expect, it } from "vitest";
 import { DAY_POINTS, timeOfDay } from "@/lib/timeOfDay";
-const values = (time: ReturnType<typeof timeOfDay>) => [...time.sky, time.stars, time.glow, time.birds, time.owl];
-it("表の基準点と各時間帯の音量", () => {
+const values = (time: ReturnType<typeof timeOfDay>) => [...time.sky, time.stars, time.glow];
+it("表の基準点", () => {
   for (const { minute, ...expected } of DAY_POINTS) expect(timeOfDay(0, minute)).toEqual(expected);
-  expect(timeOfDay(8, 0).birds).toBe(1);
-  expect(timeOfDay(12, 0).birds).toBe(0.5);
-  expect(timeOfDay(21, 0).owl).toBe(1);
-  expect(timeOfDay(2, 0).owl).toBe(0.7);
 });
 it("境目の左右と0時をまたいで連続する", () => {
   for (const { minute } of DAY_POINTS) {
