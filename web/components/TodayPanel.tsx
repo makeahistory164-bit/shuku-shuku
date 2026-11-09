@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CampCanvas } from "@/components/CampCanvas";
 import { TaskForm } from "@/components/TaskForm";
 import {
@@ -12,6 +12,7 @@ import {
   PENDING_NUDGE_COUNT,
 } from "@/lib/labels";
 import { useCampAudio } from "@/lib/useCampAudio";
+import { BUDDY_NAMES, buddyKind } from "@/lib/buddy";
 import type { CompletionAnimation } from "@/lib/scene/timeline";
 import { assignSeats } from "@/lib/scene/seating";
 import { useCampPresence } from "@/lib/useCampPresence";
@@ -22,7 +23,15 @@ const UNDO_DELETE_MS = 5000;
 // 通知の取りこぼしに備えた定期的な読み直し
 const CAMP_REFRESH_MS = 60000;
 
-export function TodayPanel({ api: injectedApi, selfId, account, volumeAmbient = 0.6, volumeSfx = 0.8 }: { api?: TaskApi; selfId: string; account?: ReactNode; volumeAmbient?: number; volumeSfx?: number }) {
+// 板の上の小さな絵。文字と同じ色で描く
+function SoundIcon({ on }: { on: boolean }) {
+  return <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" />{on ? <path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" /> : <path d="M16 10l5 5M21 10l-5 5" />}</svg>;
+}
+function GearIcon() {
+  return <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" /><circle cx="12" cy="12" r="6.5" /></svg>;
+}
+
+export function TodayPanel({ api: injectedApi, selfId, nickname, buddy, volumeAmbient = 0.6, volumeSfx = 0.8 }: { api?: TaskApi; selfId: string; nickname?: string; buddy?: string; volumeAmbient?: number; volumeSfx?: number }) {
   const api = useMemo(() => injectedApi ?? createTaskApi(), [injectedApi]);
   const [peopleOpen, setPeopleOpen] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
@@ -235,9 +244,18 @@ export function TodayPanel({ api: injectedApi, selfId, account, volumeAmbient = 
         />
       </div>
       <aside className={styles.board} aria-label="あなたの薪と操作">
-        <button type="button" className={styles.secondary} aria-pressed={audio.enabled} onClick={audio.toggle}>
-          音：{audio.enabled ? "オン" : "オフ"}
-        </button>
+        <div className={styles.boardTop}>
+          <div className={styles.me}>
+            {nickname ? <p className={styles.myName}>{nickname}</p> : null}
+            <p className={styles.muted}>相棒：{BUDDY_NAMES[buddyKind(buddy)]}</p>
+          </div>
+          <button type="button" className={`${styles.secondary} ${styles.iconButton}`} aria-pressed={audio.enabled} onClick={audio.toggle}>
+            <SoundIcon on={audio.enabled} />音 {audio.enabled ? "オン" : "オフ"}
+          </button>
+          <Link href="/settings" className={`${styles.secondary} ${styles.iconButton}`}>
+            <GearIcon />設定
+          </Link>
+        </div>
         <div className={styles.work}>
           {presence.working ? (
             <button type="button" className={styles.secondary} onClick={presence.stop}>
@@ -396,7 +414,6 @@ export function TodayPanel({ api: injectedApi, selfId, account, volumeAmbient = 
           <TaskForm submitLabel="薪を置く" disabled={busy} onSubmit={handleCreate} />
         ) : null}
         </section>
-        <footer className={styles.account}>{account ?? <Link href="/settings">設定</Link>}</footer>
       </aside>
     </div>
   );

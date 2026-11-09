@@ -1,0 +1,123 @@
+.page {
+  display: grid;
+  gap: 8px;
+  width: min(440px, 100%);
+  padding: 16px;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  min-height: 44px;
+  color: #f4ead8;
+}
+.page h1 {
+  margin: 0 0 8px;
+}
+.caption {
+  margin: 16px 2px 0;
+  color: #c9bba6;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #3a3240;
+  border-radius: 12px;
+  background: #25202b;
+}
+.card p {
+  margin: 0;
+  line-height: 1.7;
+}
+.note {
+  color: #c9bba6;
+  font-size: 0.875rem;
+}
+.me {
+  display: grid;
+  gap: 2px;
+}
+.myName {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.volume {
+  display: grid;
+  gap: 4px;
+}
+.volumeLabel {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.volume input {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  accent-color: #ffb56b;
+  cursor: pointer;
+}
+.list {
+  display: grid;
+  padding: 0;
+  overflow: hidden;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 0;
+  border-top: 1px solid #3a3240;
+  background: transparent;
+  color: #f4ead8;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.list > :first-child,
+.list > :first-child .row {
+  border-top: 0;
+}
+.row:hover {
+  background: #2e2737;
+}
+.danger {
+  margin-top: 16px;
+  border-color: #6b3d33;
+  background: #1d1719;
+}
+.danger .row {
+  border-top: 0;
+  padding: 0;
+  min-height: 44px;
+  color: #e39a84;
+}
+.danger .row:hover {
+  background: transparent;
+  text-decoration: underline;
+}
+.error {
+  color: #e39a84;
+}
+.confirm {
+  display: grid;
+  gap: 12px;
+}
+.row[aria-expanded="true"] .chevron {
+  transform: rotate(90deg);
+}
+.chevron {
+  display: inline-block;
+  transition: transform 0.15s;
+}

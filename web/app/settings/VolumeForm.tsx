@@ -1,43 +1,56 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { errorMessage } from "@/lib/labels";
-import styles from "@/app/welcome/page.module.css";
+import styles from "./page.module.css";
+
+// つまみを動かし終えてから少し待って保存する
+const SAVE_DELAY_MS = 500;
+const LABELS = ["焚き火の音", "薪をくべる音など"];
 
 export function VolumeForm({ ambient, sfx }: { ambient: number; sfx: number }) {
   const [values, setValues] = useState([Math.round(ambient * 100), Math.round(sfx * 100)]);
-  const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState("動かすとすぐ保存します。");
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const router = useRouter();
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    setPending(true);
-    setMessage("");
+
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+
+  function change(index: number, value: number) {
+    const next = values.map((previous, i) => i === index ? value : previous);
+    setValues(next);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => void save(next), SAVE_DELAY_MS);
+  }
+
+  async function save(next: number[]) {
     try {
       const { error } = await createClient().rpc("update_profile", {
-        p_volume_ambient: values[0] / 100, p_volume_sfx: values[1] / 100,
+        p_volume_ambient: next[0] / 100, p_volume_sfx: next[1] / 100,
       });
       if (error) throw new Error(error.message);
-      setMessage("音量を保存しました。");
+      setMessage("保存しました。");
       router.refresh();
     } catch (cause) { setMessage(errorMessage(cause)); }
-    finally { setPending(false); }
   }
+
   return (
-    <form className={styles.form} onSubmit={(event) => void save(event)}>
-      <h2>音量</h2>
-      {["環境音", "効果音"].map((label, index) => (
-        <label key={label} htmlFor={`volume-${index}`}>
-          {label}：{values[index]}%
+    <section className={styles.card}>
+      {LABELS.map((label, index) => (
+        <div key={label} className={styles.volume}>
+          <label htmlFor={`volume-${index}`} className={styles.volumeLabel}>
+            <span>{label}</span><span className={styles.note}>{values[index]}%</span>
+          </label>
           <input id={`volume-${index}`} type="range" min="0" max="100" step="1"
             value={values[index]} aria-valuetext={`${values[index]}%`}
-            onChange={(event) => setValues((previous) => previous.map((value, i) => i === index ? Number(event.target.value) : value))} />
-        </label>
+            onChange={(event) => change(index, Number(event.target.value))} />
+        </div>
       ))}
-      <button className={styles.button} type="submit" disabled={pending}>音量を保存する</button>
-      <p role="status">{message}</p>
-    </form>
+      <p role="status" className={styles.note}>{message}</p>
+    </section>
   );
 }

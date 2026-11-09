@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -24,7 +23,7 @@ async function Camp() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("nickname, volume_ambient, volume_sfx")
+    .select("nickname, buddy_kind, volume_ambient, volume_sfx")
     .eq("user_id", data.claims.sub)
     .maybeSingle();
   if (!profile?.nickname) redirect("/welcome");
@@ -34,17 +33,8 @@ async function Camp() {
       selfId={data.claims.sub}
       volumeAmbient={profile.volume_ambient}
       volumeSfx={profile.volume_sfx}
-      account={
-        <div className={styles.account}>
-          <span>{profile.nickname}</span>
-          <Link href="/settings">設定</Link>
-          <form action="/auth/signout" method="post">
-            <button type="submit" className={styles.signOut}>
-              ログアウト
-            </button>
-          </form>
-        </div>
-      }
+      nickname={profile.nickname}
+      buddy={profile.buddy_kind}
     />
   );
 }

@@ -19,6 +19,7 @@ SHUKU SHUKU：タスク（薪）を終えると、みんなの焚き火が育つ
 | `docs/design-web-community.md` | コミュニティ機能の設計と作業順（C1〜C9） |
 | `docs/design-web-stage1.md` | 個人機能の設計と作業順（作業1〜11） |
 | `docs/competitive-research.md` | 類似サービスの調査と差別化案 |
+| `docs/promotion-plan.md` | 宣伝と定着の案（未決定） |
 | `docs/backup-runbook.md` | データの書き出しと復元の手順 |
 | `web/content/legal/`、`docs/legal/review-notes.md` | プライバシーポリシーと利用規約の下書き（`/privacy`、`/terms` に表示）、確認事項 |
 | `docs/requirements.md` | iOS版の要件。Web版と衝突する部分は Web版を優先 |

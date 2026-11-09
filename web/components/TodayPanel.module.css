@@ -83,14 +83,46 @@
 .boardToggle, .nextTask {
   display: none;
 }
-.account {
-  padding-top: 1rem;
-  border-top: 1px solid #65575c;
+.boardTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
-.account a {
+.me {
+  flex: 1;
+  min-width: 0;
+}
+.me p {
+  margin: 0;
+}
+.myName {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.boardTop .iconButton {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  gap: 6px;
+  padding: 8px 12px;
+  border-color: #65575c;
+  color: #f4ead8;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.boardTop .iconButton:hover {
+  border-color: #c9bba6;
+}
+.icon {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 @media (width < 70rem) {
   .layout {
