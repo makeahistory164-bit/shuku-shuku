@@ -2,6 +2,15 @@ import type { FireState } from "./tasks";
 
 export type Sound = "start" | "check" | "stick" | "steps" | "wood";
 const EFFECTS: Sound[] = ["start", "check", "stick", "steps", "wood"];
+// iPhone の Safari は、マナーモードだと Web Audio を鳴らさない（Safari 17 以降で変えられる）。
+// 音をオンにしている間だけ「再生」として扱ってもらい、オフにしたら元に戻す
+type AudioSessionType = "playback" | "auto";
+function setAudioSession(type: AudioSessionType) {
+  const session = (globalThis.navigator as (Navigator & { audioSession?: { type: string } }) | undefined)?.audioSession;
+  if (!session) return;
+  try { session.type = type; } catch { /* 対応していない端末では今まで通り */ }
+}
+
 export const FIRE_VOLUME: Record<FireState, number> = { ember: 0.3, weak: 0.5, normal: 0.75, strong: 1 };
 
 export class CampAudio {
@@ -64,6 +73,7 @@ export class CampAudio {
   }
 
   async enable() {
+    setAudioSession("playback");
     await this.context.resume();
     if (this.disposed) return;
 
@@ -75,7 +85,10 @@ export class CampAudio {
     this.ramp(this.sfx, enabled ? sfx : 0);
     this.fire = FIRE_VOLUME[state];
     this.changeFire();
-    if (!enabled) return;
+    if (!enabled) {
+      setAudioSession("auto");
+      return;
+    }
     EFFECTS.forEach((sound) => { void this.load(sound).catch(() => {}); });
     void this.loop("fire");
   }
@@ -117,6 +130,7 @@ export class CampAudio {
     this.disposed = true;
     this.enabled = false;
     clearInterval(this.timer);
+    setAudioSession("auto");
     void this.context.close();
   }
 }
