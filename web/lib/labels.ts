@@ -22,6 +22,7 @@ const ERROR_MESSAGE: Record<string, string> = {
   invalid_buddy_kind: "相棒を選び直してください。",
   invalid_nickname: "ニックネームは1〜12文字で入力してください。",
   nickname_taken: "この名前はすでに使われています。別の名前をお試しください。",
+  nickname_hidden: "この名前は通報により非表示になりました。別の名前をお試しください。",
   banned_nickname: "この名前は使えません。別の名前をお試しください。",
   invalid_report_target: "この人は通報できません。",
   leave_not_cancellable: "退会の取り消し期限を過ぎました。",

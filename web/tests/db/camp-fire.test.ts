@@ -9,6 +9,7 @@ type CampState = {
   visitor_count: number;
   fire_state: string;
   members: { user_id: string; nickname: string | null }[];
+  working_ids: string[];
 };
 
 let db: PGlite;
@@ -229,5 +230,53 @@ describe("更新の知らせ", () => {
     await expect(
       runAs(db, ALICE, "select realtime.send('{}'::jsonb, 'camp-updated', 'camp:x', true)"),
     ).rejects.toThrow("permission denied");
+  });
+});
+
+describe("作業中の記録", () => {
+  const working = async (user = ALICE) => (await camp(user)).working_ids;
+
+  it("作業を始めた本人だけが作業中として返る", async () => {
+    expect(await working()).toEqual([]);
+    await rpc(BOB, "public.start_work()");
+    expect(await working(ALICE)).toEqual([BOB]);
+  });
+
+  it("休むと作業中から外れる", async () => {
+    await rpc(BOB, "public.start_work()");
+    await rpc(BOB, "public.stop_work()");
+    expect(await working()).toEqual([]);
+  });
+
+  it("3分以上更新がなければ作業中とみなさず、更新すると戻る", async () => {
+    await rpc(BOB, "public.start_work()");
+    await db.query("update public.camp_working set last_seen_at = now() - interval '4 minutes'");
+    expect(await working()).toEqual([]);
+    await rpc(BOB, "public.keep_working()");
+    expect(await working()).toEqual([BOB]);
+  });
+
+  it("退会した人は作業中に含めない", async () => {
+    await rpc(BOB, "public.start_work()");
+    await db.query("update public.camp_members set left_at = now() where user_id = $1", [BOB]);
+    expect(await working()).toEqual([]);
+  });
+
+  it("作業中の記録は直接読み書きできず、メンバーでない人は記録できない", async () => {
+    await expect(runAs(db, ALICE, "select * from public.camp_working")).rejects.toThrow("permission denied");
+    await expect(
+      runAs(db, ALICE, "insert into public.camp_working (user_id, camp_id) values ($1, (select id from public.camps limit 1))", [BOB]),
+    ).rejects.toThrow("permission denied");
+    await expect(rpc(OUTSIDER, "public.keep_working()")).rejects.toThrow("not_a_member");
+  });
+
+  it("始めたときとやめたときは知らせ、定期的な更新では知らせない", async () => {
+    const count = async () => (await db.query("select 1 from realtime.sent")).rows.length;
+    await rpc(BOB, "public.start_work()");
+    await db.query("delete from realtime.sent");
+    await rpc(BOB, "public.keep_working()");
+    expect(await count()).toBe(0);
+    await rpc(BOB, "public.stop_work()");
+    expect(await count()).toBe(1);
   });
 });

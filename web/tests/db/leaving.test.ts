@@ -63,6 +63,35 @@ describe("ニックネームの通報", () => {
     expect(await hiddenAt(BOB)).toBeNull();
   });
 
+  it("同じ名前を設定し直しても、仮非表示は解除されない", async () => {
+    await report(ALICE, BOB);
+    await report(CAROL, BOB);
+    await report(OWNER, BOB);
+    await rpc(BOB, "public.set_nickname($1)", ["みなと"]);
+    expect(await hiddenAt(BOB)).not.toBeNull();
+  });
+
+  it("同じ名前を設定し直しても、届いている通報は消えない", async () => {
+    await report(ALICE, BOB);
+    await report(CAROL, BOB);
+    await rpc(BOB, "public.set_nickname($1)", ["みなと"]);
+    await report(OWNER, BOB);
+    expect(await hiddenAt(BOB)).not.toBeNull();
+  });
+
+  it("別の名前を経由しても、非表示になった名前には戻せない", async () => {
+    await report(ALICE, BOB);
+    await report(CAROL, BOB);
+    await report(OWNER, BOB);
+    await rpc(BOB, "public.set_nickname($1)", ["あおい"]);
+    await expect(rpc(BOB, "public.set_nickname($1)", ["みなと"])).rejects.toThrow("nickname_hidden");
+    expect(await hiddenAt(BOB)).toBeNull();
+  });
+
+  it("非表示になった名前の記録は利用者から読めない", async () => {
+    await expect(runAs(db, BOB, "select * from private.hidden_nicknames")).rejects.toThrow("permission denied");
+  });
+
   it("通報の一覧は誰も直接読めない", async () => {
     await report(ALICE, BOB);
     await expect(runAs(db, BOB, "select * from public.nickname_reports")).rejects.toThrow("permission denied");

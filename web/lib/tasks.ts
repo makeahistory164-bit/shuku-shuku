@@ -46,6 +46,8 @@ export interface CampState {
   visitor_count: number;
   fire_state: FireState;
   members: CampMember[];
+  // サーバーに作業中と記録されている人。Presence のキーは名乗れてしまうので、これで裏付ける
+  working_ids: string[];
 }
 
 export interface TaskApi {
@@ -53,6 +55,8 @@ export interface TaskApi {
   getToday(): Promise<Today>;
   getCampState(): Promise<CampState>;
   startWork(): Promise<void>;
+  keepWorking(): Promise<void>;
+  stopWork(): Promise<void>;
   reportNickname(userId: string): Promise<void>;
   createTask(title: string): Promise<void>;
   updateTask(id: string, title: string): Promise<void>;
@@ -79,6 +83,8 @@ export function createTaskApi(): TaskApi {
     getToday: () => rpc<Today>("get_today"),
     getCampState: () => rpc<CampState>("get_camp_state"),
     startWork: () => rpc("start_work"),
+    keepWorking: () => rpc("keep_working"),
+    stopWork: () => rpc("stop_work"),
     reportNickname: (userId) => rpc("report_nickname", { p_target: userId }),
     createTask: (title) => rpc("create_task", { p_title: title, p_weight: TASK_WEIGHT }),
     updateTask: (id, title) =>

@@ -9,16 +9,21 @@ const UPDATE_EVENT = "camp-updated";
 const ACTIVITY_EVENTS = ["pointerdown", "keydown", "pointermove"] as const;
 // 更新の知らせが続けて届いても、読み直しはこの間隔に1回まで
 const UPDATE_MIN_INTERVAL_MS = 2000;
+// 作業中であることをサーバーに伝える間隔。サーバーは3分途切れると作業中とみなさない
+const HEARTBEAT_MS = 60 * 1000;
 
 interface PresenceOptions {
   campId: string | null;
   selfId: string | null;
   onCampUpdated: () => void;
+  // 作業中に定期的に呼ぶ／作業をやめたときに呼ぶ
+  onHeartbeat: () => void;
+  onStopped: () => void;
 }
 
 export type PresenceStatus = "connecting" | "connected" | "unauthorized" | "disconnected";
 
-export function useCampPresence({ campId, selfId, onCampUpdated }: PresenceOptions) {
+export function useCampPresence({ campId, selfId, onCampUpdated, onHeartbeat, onStopped }: PresenceOptions) {
   const [workingIds, setWorkingIds] = useState<string[]>([]);
   const [working, setWorking] = useState(false);
   const [idledOut, setIdledOut] = useState(false);
@@ -26,9 +31,13 @@ export function useCampPresence({ campId, selfId, onCampUpdated }: PresenceOptio
   const channelRef = useRef<RealtimeChannel | null>(null);
   const workingRef = useRef(false);
   const updatedRef = useRef(onCampUpdated);
+  const heartbeatRef = useRef(onHeartbeat);
+  const stoppedRef = useRef(onStopped);
 
   useEffect(() => {
     updatedRef.current = onCampUpdated;
+    heartbeatRef.current = onHeartbeat;
+    stoppedRef.current = onStopped;
   });
 
   useEffect(() => {
@@ -91,6 +100,7 @@ export function useCampPresence({ campId, selfId, onCampUpdated }: PresenceOptio
     setWorking(false);
     setIdledOut(byIdle);
     void channelRef.current?.untrack();
+    stoppedRef.current();
   }, []);
 
   const start = useCallback(() => {
@@ -99,6 +109,12 @@ export function useCampPresence({ campId, selfId, onCampUpdated }: PresenceOptio
     setIdledOut(false);
     void channelRef.current?.track({ working: true });
   }, []);
+
+  useEffect(() => {
+    if (!working) return;
+    const heartbeat = setInterval(() => heartbeatRef.current(), HEARTBEAT_MS);
+    return () => clearInterval(heartbeat);
+  }, [working]);
 
   useEffect(() => {
     if (!working) return;

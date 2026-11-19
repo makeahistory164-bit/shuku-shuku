@@ -103,15 +103,23 @@ export function TodayPanel({ api: injectedApi, selfId, nickname, buddy, volumeAm
     campId: camp?.camp_id ?? null,
     selfId,
     onCampUpdated: () => void refreshCamp(),
+    onHeartbeat: () => void api.keepWorking().catch(() => {}),
+    onStopped: () => void api.stopWork().catch(() => {}),
   });
 
-  const workingMembers = useMemo(() => camp?.members.filter((member) => presence.workingIds.includes(member.user_id)) ?? [], [camp, presence.workingIds]);
-
-  // Presence の内容は信用せず、キャンプのメンバーだけを表示する
-  const seating = useMemo(() => {
+  // Presence のキーは名乗れてしまうので、サーバーに作業中と記録されているメンバーだけを表示する。
+  // 自分は手元の状態で判断する。Presence は、閉じた人をすぐ外すために使う
+  const workingIds = useMemo(() => {
+    const verified = new Set(camp?.working_ids ?? []);
     const memberIds = new Set(camp?.members.map((member) => member.user_id));
-    return assignSeats(presence.workingIds.filter((id) => memberIds.has(id)), selfId);
-  }, [camp, presence.workingIds, selfId]);
+    return presence.workingIds.filter(
+      (id) => memberIds.has(id) && (id === selfId ? presence.working : verified.has(id)),
+    );
+  }, [camp, presence.workingIds, presence.working, selfId]);
+
+  const workingMembers = useMemo(() => camp?.members.filter((member) => workingIds.includes(member.user_id)) ?? [], [camp, workingIds]);
+
+  const seating = useMemo(() => assignSeats(workingIds, selfId), [workingIds, selfId]);
 
   async function handleStartWork() {
     audio.play("start");
