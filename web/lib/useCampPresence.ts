@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/client";
 const IDLE_LIMIT_MS = 30 * 60 * 1000;
 const UPDATE_EVENT = "camp-updated";
 const ACTIVITY_EVENTS = ["pointerdown", "keydown", "pointermove"] as const;
+// 更新の知らせが続けて届いても、読み直しはこの間隔に1回まで
+const UPDATE_MIN_INTERVAL_MS = 2000;
 
 interface PresenceOptions {
   campId: string | null;
@@ -32,6 +34,20 @@ export function useCampPresence({ campId, selfId, onCampUpdated }: PresenceOptio
   useEffect(() => {
     if (!campId || !selfId) return;
     const supabase = createClient();
+
+    // 知らせを間引き、最後の1回は必ず読み直す
+    let lastRun = 0;
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    const requestUpdate = () => {
+      if (pending) return;
+      const wait = Math.max(0, lastRun + UPDATE_MIN_INTERVAL_MS - Date.now());
+      pending = setTimeout(() => {
+        pending = null;
+        lastRun = Date.now();
+        updatedRef.current();
+      }, wait);
+    };
+
     const channel = supabase.channel(`camp:${campId}`, {
       config: { private: true, presence: { key: selfId } },
     });
@@ -41,8 +57,9 @@ export function useCampPresence({ campId, selfId, onCampUpdated }: PresenceOptio
       // join と leave は同じ人でも複数回届くので、全体の状態だけで表示を決める
       .on("presence", { event: "sync" }, () => setWorkingIds(Object.keys(channel.presenceState())))
       // 開いた後に増えたメンバーは一覧にまだいないので、誰かが来たら読み直す
-      .on("presence", { event: "join" }, () => updatedRef.current())
-      .on("broadcast", { event: UPDATE_EVENT }, () => updatedRef.current())
+      .on("presence", { event: "join" }, requestUpdate)
+      // 知らせはサーバーだけが送れる（メンバーは Broadcast を送信できない）
+      .on("broadcast", { event: UPDATE_EVENT }, requestUpdate)
       .subscribe((channelStatus, error) => {
         if (channelStatus === "SUBSCRIBED") {
           setStatus("connected");
@@ -63,6 +80,7 @@ export function useCampPresence({ campId, selfId, onCampUpdated }: PresenceOptio
       });
 
     return () => {
+      if (pending) clearTimeout(pending);
       channelRef.current = null;
       void supabase.removeChannel(channel);
     };
@@ -97,9 +115,5 @@ export function useCampPresence({ campId, selfId, onCampUpdated }: PresenceOptio
     };
   }, [working, stop]);
 
-  const notifyUpdated = useCallback(() => {
-    void channelRef.current?.send({ type: "broadcast", event: UPDATE_EVENT, payload: {} });
-  }, []);
-
-  return { workingIds, working, idledOut, status, start, stop: () => stop(false), notifyUpdated };
+  return { workingIds, working, idledOut, status, start, stop: () => stop(false) };
 }

@@ -171,3 +171,63 @@ describe("権限", () => {
     }
   });
 });
+
+describe("元に戻す（削除の取り消し）", () => {
+  it("消していない薪や、作り話の内容は戻せない", async () => {
+    await expect(rpc(ALICE, "public.restore_task($1)", ["00000000-0000-4000-8000-000000000999"])).rejects.toThrow("task_not_found");
+    await expect(
+      rpc(ALICE, "public.restore_task($1, $2, $3, $4, $5, $6, $7, $8)", [
+        "00000000-0000-4000-8000-000000000999", "偽", 1, "done", "2026-01-01", new Date().toISOString(), 0, new Date().toISOString(),
+      ]),
+    ).rejects.toThrow();
+  });
+
+  it("消して戻して取り消しても、他の人の薪の分まで減らせない", async () => {
+    await done(BOB);
+    const task = await create(ALICE);
+    await complete(task.id, ALICE);
+    for (let i = 0; i < 3; i += 1) {
+      await rpc(ALICE, "public.delete_task($1)", [task.id]);
+      await rpc(ALICE, "public.restore_task($1)", [task.id]);
+      await rpc(ALICE, "public.undo_completion($1)", [task.id]);
+      await rpc(ALICE, "public.delete_task($1)", [task.id]);
+      await rpc(ALICE, "public.restore_task($1)", [task.id]);
+    }
+    expect((await camp()).wood_count).toBe(1);
+  });
+
+  it("同じ削除は1回しか戻せない", async () => {
+    const task = await create(ALICE);
+    await rpc(ALICE, "public.delete_task($1)", [task.id]);
+    await rpc(ALICE, "public.restore_task($1)", [task.id]);
+    await rpc(ALICE, "public.delete_task($1)", [task.id]).catch(() => {});
+    await db.query("delete from private.deleted_tasks");
+    await expect(rpc(ALICE, "public.restore_task($1)", [task.id])).rejects.toThrow("task_not_found");
+  });
+
+  it("10分を過ぎた削除は戻せない", async () => {
+    const task = await create(ALICE);
+    await rpc(ALICE, "public.delete_task($1)", [task.id]);
+    await db.query("update private.deleted_tasks set deleted_at = now() - interval '11 minutes'");
+    await expect(rpc(ALICE, "public.restore_task($1)", [task.id])).rejects.toThrow("task_not_found");
+  });
+});
+
+describe("更新の知らせ", () => {
+  const sent = async () =>
+    (await db.query<{ topic: string; event: string }>("select topic, event from realtime.sent")).rows;
+
+  it("共通の火が変わるとサーバーが所属キャンプへ知らせる", async () => {
+    const topic = `camp:${(await camp()).camp_id}`;
+    await db.query("delete from realtime.sent");
+    await done(ALICE);
+    expect((await sent()).length).toBeGreaterThan(0);
+    expect(await sent()).toContainEqual({ topic, event: "camp-updated" });
+  });
+
+  it("メンバーは自分で知らせを送れない", async () => {
+    await expect(
+      runAs(db, ALICE, "select realtime.send('{}'::jsonb, 'camp-updated', 'camp:x', true)"),
+    ).rejects.toThrow("permission denied");
+  });
+});

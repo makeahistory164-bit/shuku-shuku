@@ -52,12 +52,10 @@ describe("薪のCRUD", () => {
   it("元に戻すときも未完了5本を超えない", async () => {
     const tasks = [];
     for (let i = 1; i <= 5; i += 1) tasks.push(await create(String(i), 2));
-    const row = (await today()).tasks[0] as Task & { weight: number; completed_at: string | null; sort_order: number; created_at: string };
+    const row = (await today()).tasks[0];
     await rpc(ALICE, "public.delete_task($1)", [row.id]);
     await create("代わり", 2);
-    await expect(
-      rpc(ALICE, "public.restore_task($1, $2, $3, $4, $5, $6, $7, $8)", [row.id, row.title, row.weight, row.status, row.assigned_date, row.completed_at, row.sort_order, row.created_at]),
-    ).rejects.toThrow("pending_limit");
+    await expect(rpc(ALICE, "public.restore_task($1)", [row.id])).rejects.toThrow("pending_limit");
   });
 
   it("その日の薪は完了済みを含めて20本まで", async () => {
@@ -105,23 +103,14 @@ describe("火力", () => {
   it("完了済みの薪を消しても火力は減らず、元に戻しても増えない", async () => {
     const task = await create("薪", 2);
     await complete(task.id);
-    const row = (await today()).tasks[0] as Task & {
-      weight: number;
-      completed_at: string;
-      sort_order: number;
-      created_at: string;
-    };
+    const before = (await today()).tasks[0];
     await rpc(ALICE, "public.delete_task($1)", [task.id]);
     expect((await today()).heat).toBe(2);
 
-    await rpc(
-      ALICE,
-      "public.restore_task($1, $2, $3, $4, $5, $6, $7, $8)",
-      [row.id, row.title, row.weight, row.status, row.assigned_date, row.completed_at, row.sort_order, row.created_at],
-    );
+    await rpc(ALICE, "public.restore_task($1)", [task.id]);
     const after = await today();
     expect(after.heat).toBe(2);
-    expect(after.tasks.map((t) => t.id)).toEqual([task.id]);
+    expect(after.tasks).toEqual([{ ...before, updated_at: expect.any(String) }]);
   });
 });
 
@@ -226,15 +215,13 @@ describe("権限", () => {
     await expect(rpc(ALICE, "private.carry_over($1, now()::date)", [ALICE])).rejects.toThrow("permission denied");
   });
 
-  it("restore_task で他人の薪を上書きできず、未来の日付にも置けない", async () => {
-    const args = [aliceTask.id, "乗っ取り", 1, "pending", aliceTask.assigned_date, null, 0, new Date().toISOString()];
-    const call = "public.restore_task($1, $2, $3, $4, $5, $6, $7, $8)";
-    await expect(rpc(BOB, call, args)).rejects.toThrow();
-    const { rows } = await db.query<{ title: string }>("select title from public.tasks");
-    expect(rows).toEqual([{ title: "Aliceの秘密" }]);
+  it("restore_task で他人が消した薪は戻せない", async () => {
+    await rpc(ALICE, "public.delete_task($1)", [aliceTask.id]);
+    await expect(rpc(BOB, "public.restore_task($1)", [aliceTask.id])).rejects.toThrow("task_not_found");
+    expect((await db.query("select 1 from public.tasks")).rows).toEqual([]);
+  });
 
-    await expect(
-      rpc(BOB, call, ["00000000-0000-4000-8000-000000000999", "未来", 1, "pending", "2099-01-01", null, 0, new Date().toISOString()]),
-    ).rejects.toThrow("invalid_date");
+  it("削除した薪の控えは利用者から読めない", async () => {
+    await expect(runAs(db, ALICE, "select * from private.deleted_tasks")).rejects.toThrow("permission denied");
   });
 });

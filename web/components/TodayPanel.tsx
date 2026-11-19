@@ -117,7 +117,6 @@ export function TodayPanel({ api: injectedApi, selfId, nickname, buddy, volumeAm
     audio.play("start");
     presence.start();
     await run(() => api.startWork());
-    presence.notifyUpdated();
   }
 
   async function run(action: () => Promise<void>): Promise<boolean> {
@@ -153,12 +152,10 @@ export function TodayPanel({ api: injectedApi, selfId, nickname, buddy, volumeAm
         relit: result.relit,
       });
     });
-    presence.notifyUpdated();
   }
 
   async function handleUndo(id: string) {
     await run(() => api.undoCompletion(id));
-    presence.notifyUpdated();
   }
 
   function startReport(userId: string) {
@@ -192,7 +189,7 @@ export function TodayPanel({ api: injectedApi, selfId, nickname, buddy, volumeAm
     if (!deleted) return;
     const task = deleted;
     clearUndo();
-    await run(() => api.restoreTask(task));
+    await run(() => api.restoreTask(task.id));
   }
 
   async function handleUpdate(id: string, title: string) {

@@ -27,6 +27,11 @@ const SUPABASE_STUB = `
     select nullif(current_setting('realtime.topic', true), '')
   $$;
   grant execute on function realtime.topic() to anon, authenticated;
+  -- サーバーからの Broadcast。本物と同じく、利用者からは直接呼べない
+  create table realtime.sent (topic text, event text);
+  create function realtime.send(payload jsonb, event text, topic text, private boolean default true)
+  returns void language sql as $$ insert into realtime.sent (topic, event) values (topic, event) $$;
+  revoke all on function realtime.send(jsonb, text, text, boolean) from public;
 `;
 
 export const ALICE = "00000000-0000-4000-8000-00000000000a";

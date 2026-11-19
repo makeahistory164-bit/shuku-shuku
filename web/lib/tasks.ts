@@ -59,7 +59,7 @@ export interface TaskApi {
   completeTask(id: string): Promise<CompletionResult | null>;
   undoCompletion(id: string): Promise<void>;
   deleteTask(id: string): Promise<void>;
-  restoreTask(task: Task): Promise<void>;
+  restoreTask(id: string): Promise<void>;
 }
 
 export function createTaskApi(): TaskApi {
@@ -86,16 +86,6 @@ export function createTaskApi(): TaskApi {
     completeTask: (id) => rpc<CompletionResult | null>("complete_task", { p_id: id }),
     undoCompletion: (id) => rpc("undo_completion", { p_id: id }),
     deleteTask: (id) => rpc("delete_task", { p_id: id }),
-    restoreTask: (task) =>
-      rpc("restore_task", {
-        p_id: task.id,
-        p_title: task.title,
-        p_weight: task.weight,
-        p_status: task.status,
-        p_assigned_date: task.assigned_date,
-        p_completed_at: task.completed_at,
-        p_sort_order: task.sort_order,
-        p_created_at: task.created_at,
-      }),
+    restoreTask: (id) => rpc("restore_task", { p_id: id }),
   };
 }

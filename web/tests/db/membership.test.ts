@@ -18,7 +18,7 @@ const CALLS: [string, unknown[]][] = [
   ["public.complete_task($1)", [OWNER]],
   ["public.undo_completion($1)", [OWNER]],
   ["public.delete_task($1)", [OWNER]],
-  ["public.restore_task($1, $2, $3, $4, $5, $6, $7, $8)", [OWNER, "薪", 2, "pending", "2026-01-01", null, 0, "2026-01-01T00:00:00Z"]],
+  ["public.restore_task($1)", [OWNER]],
   ["public.update_profile($1)", ["Asia/Tokyo"]],
 ];
 
@@ -124,7 +124,6 @@ describe("Presence の権限", () => {
   it("メンバーは所属キャンプのチャンネルで送受信できる", async () => {
     const topic = await campTopic();
     expect(await canPublish(ALICE, topic, "presence")).toBe(true);
-    expect(await canPublish(ALICE, topic, "broadcast")).toBe(true);
     expect(await canListen(ALICE, topic)).toBe(true);
   });
 
@@ -143,6 +142,10 @@ describe("Presence の権限", () => {
   it("検証用チャンネルの権限は残っていない", async () => {
     expect(await canPublish(ALICE, "presence-probe-allowed", "presence")).toBe(false);
     expect(await canListen(ALICE, "presence-probe-allowed")).toBe(false);
+  });
+
+  it("メンバーも Broadcast は送れない（更新の知らせはサーバーだけが送る）", async () => {
+    expect(await canPublish(ALICE, await campTopic(), "broadcast")).toBe(false);
   });
 
   it("許可していない種類のメッセージは送れない", async () => {
