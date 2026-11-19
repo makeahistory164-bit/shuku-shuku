@@ -3,8 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
+import { createIdleWatcher } from "@/lib/idleWatcher";
 
-const IDLE_LIMIT_MS = 30 * 60 * 1000;
+// 画面に触れないまま集中して作業する人もいるので、1回分の作業（25〜50分）が収まる長さにする
+const IDLE_LIMIT_MS = 60 * 60 * 1000;
+// 「まだ作業中ですか？」を出してから、反応がなければ休憩にするまでの時間
+export const IDLE_GRACE_MS = 5 * 60 * 1000;
 const UPDATE_EVENT = "camp-updated";
 const ACTIVITY_EVENTS = ["pointerdown", "keydown", "pointermove"] as const;
 // 更新の知らせが続けて届いても、読み直しはこの間隔に1回まで
@@ -27,6 +31,8 @@ export function useCampPresence({ campId, selfId, onCampUpdated, onHeartbeat, on
   const [workingIds, setWorkingIds] = useState<string[]>([]);
   const [working, setWorking] = useState(false);
   const [idledOut, setIdledOut] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const activityRef = useRef<() => void>(() => {});
   const [status, setStatus] = useState<PresenceStatus>("connecting");
   const channelRef = useRef<RealtimeChannel | null>(null);
   const workingRef = useRef(false);
@@ -98,6 +104,7 @@ export function useCampPresence({ campId, selfId, onCampUpdated, onHeartbeat, on
   const stop = useCallback((byIdle: boolean) => {
     workingRef.current = false;
     setWorking(false);
+    setConfirming(false);
     setIdledOut(byIdle);
     void channelRef.current?.untrack();
     stoppedRef.current();
@@ -118,18 +125,30 @@ export function useCampPresence({ campId, selfId, onCampUpdated, onHeartbeat, on
 
   useEffect(() => {
     if (!working) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const reset = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => stop(true), IDLE_LIMIT_MS);
+    // 60分操作がなければ確認を出し、さらに5分反応がなければ休憩にする
+    const watcher = createIdleWatcher({
+      idleMs: IDLE_LIMIT_MS,
+      graceMs: IDLE_GRACE_MS,
+      onConfirm: () => setConfirming(true),
+      onActive: () => setConfirming(false),
+      onIdle: () => stop(true),
+    });
+    // 確認の中のボタンを押したときは、ボタンの働き（続ける／休む）に任せる
+    const activity = (event: Event) => {
+      if ((event.target as Element | null)?.closest?.("[data-idle-notice]")) return;
+      watcher.activity();
     };
-    reset();
-    ACTIVITY_EVENTS.forEach((name) => window.addEventListener(name, reset, { passive: true }));
+    activityRef.current = () => watcher.activity();
+    ACTIVITY_EVENTS.forEach((name) => window.addEventListener(name, activity, { passive: true }));
     return () => {
-      clearTimeout(timer);
-      ACTIVITY_EVENTS.forEach((name) => window.removeEventListener(name, reset));
+      watcher.dispose();
+      activityRef.current = () => {};
+      ACTIVITY_EVENTS.forEach((name) => window.removeEventListener(name, activity));
     };
   }, [working, stop]);
 
-  return { workingIds, working, idledOut, status, start, stop: () => stop(false) };
+  // 「続ける」を押したとき。画面に触れたときと同じく数え直す
+  const stillWorking = useCallback(() => activityRef.current(), []);
+
+  return { workingIds, working, idledOut, confirming, status, start, stop: () => stop(false), stillWorking };
 }

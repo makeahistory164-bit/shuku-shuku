@@ -80,6 +80,31 @@
   width: 100%;
   min-width: 0;
 }
+/* 60分操作がないときの確認。焚き火の上、板の左に重ねる */
+.idleNotice {
+  position: absolute;
+  bottom: 2rem;
+  left: 2rem;
+  z-index: 6;
+  display: grid;
+  gap: 0.5rem;
+  width: min(22rem, calc(100% - 30rem));
+  padding: 1rem;
+  border: 1px solid #ffb56b;
+  border-radius: 1rem;
+  background: #25202bf5;
+  box-shadow: 0 16px 48px #0007;
+}
+.idleTitle {
+  margin: 0;
+  font-weight: 600;
+}
+.idleActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 /* スマホだけで使う部品。パソコンでは出さない */
 .drawerToggle,
 .backdrop,
@@ -320,6 +345,13 @@
   }
   .quickError {
     grid-column: 1 / -1;
+  }
+  /* スマホでは下のバーの上に出す。引き出しを開いていても見えるようにする */
+  .idleNotice {
+    left: 1rem;
+    right: 1rem;
+    bottom: 6.5rem;
+    width: auto;
   }
 }
 

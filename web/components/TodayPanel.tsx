@@ -18,6 +18,7 @@ import { assignSeats } from "@/lib/scene/seating";
 import { useCampPresence } from "@/lib/useCampPresence";
 import { useDismiss } from "@/lib/useDismiss";
 import { useMediaQuery } from "@/lib/useMediaQuery";
+import { holdWakeLock } from "@/lib/wakeLock";
 import { createTaskApi, type CampState, type Task, type TaskApi, type Today } from "@/lib/tasks";
 import styles from "./TodayPanel.module.css";
 
@@ -131,6 +132,9 @@ export function TodayPanel({ api: injectedApi, selfId, nickname, buddy, volumeAm
     onHeartbeat: () => void api.keepWorking().catch(() => {}),
     onStopped: () => void api.stopWork().catch(() => {}),
   });
+
+  // 作業中だけ画面を消さない。「休む」や60分操作がなくて休憩になったら解除する
+  useEffect(() => (presence.working ? holdWakeLock() : undefined), [presence.working]);
 
   // Presence のキーは名乗れてしまうので、サーバーに作業中と記録されているメンバーだけを表示する。
   // 自分は手元の状態で判断する。Presence は、閉じた人をすぐ外すために使う
@@ -491,7 +495,19 @@ export function TodayPanel({ api: injectedApi, selfId, nickname, buddy, volumeAm
           <button type="button" className={styles.primary} onClick={() => void handleStartWork()}>作業を始める</button>
         )}
         {error && !drawerOpen ? <p role="alert" className={`${styles.error} ${styles.quickError}`}>{error}</p> : null}
+        {presence.idledOut ? <p className={`${styles.muted} ${styles.quickError}`}>しばらく操作がなかったので、休憩中にしました。</p> : null}
       </div>
+      {/* 60分操作がないときの確認。5分反応がなければ休憩にする */}
+      {presence.confirming ? (
+        <div className={styles.idleNotice} role="alertdialog" aria-labelledby="idle-notice-title" data-idle-notice>
+          <p id="idle-notice-title" className={styles.idleTitle}>まだ作業中ですか？</p>
+          <p className={styles.muted}>しばらく操作がありませんでした。5分たつと休憩中にします。</p>
+          <div className={styles.idleActions}>
+            <button type="button" className={styles.secondary} onClick={presence.stop}>休む</button>
+            <button type="button" className={styles.primary} onClick={presence.stillWorking} autoFocus>作業を続ける</button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
