@@ -249,12 +249,14 @@ export function TodayPanel({ api: injectedApi, selfId, nickname, buddy, volumeAm
             {nickname ? <p className={styles.myName}>{nickname}</p> : null}
             <p className={styles.muted}>相棒：{BUDDY_NAMES[buddyKind(buddy)]}</p>
           </div>
-          <button type="button" className={`${styles.secondary} ${styles.iconButton}`} aria-pressed={audio.enabled} onClick={audio.toggle}>
-            <SoundIcon on={audio.enabled} />音 {audio.enabled ? "オン" : "オフ"}
-          </button>
-          <Link href="/settings" className={`${styles.secondary} ${styles.iconButton}`}>
-            <GearIcon />設定
-          </Link>
+          <div className={styles.topActions}>
+            <button type="button" className={`${styles.secondary} ${styles.iconButton}`} aria-pressed={audio.enabled} onClick={audio.toggle}>
+              <SoundIcon on={audio.enabled} />音 {audio.enabled ? "オン" : "オフ"}
+            </button>
+            <Link href="/settings" className={`${styles.secondary} ${styles.iconButton}`}>
+              <GearIcon />設定
+            </Link>
+          </div>
         </div>
         <div className={styles.work}>
           {presence.working ? (
