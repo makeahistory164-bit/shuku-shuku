@@ -80,7 +80,12 @@
   width: 100%;
   min-width: 0;
 }
-.boardToggle, .nextTask {
+/* スマホだけで使う部品。パソコンでは出さない */
+.drawerToggle,
+.backdrop,
+.quickBar,
+.mobileOnly,
+.board .boardTop .mobileOnly {
   display: none;
 }
 .boardTop {
@@ -94,9 +99,82 @@
   flex: 1 1 5rem;
   min-width: 0;
 }
-.topActions {
+/* メニュー：右上のボタンから開き、板の上に重ねる */
+.menuWrap {
+  position: relative;
+  flex-shrink: 0;
+}
+.menuButton {
+  justify-content: center;
+  padding: 8px;
+}
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  width: min(16rem, 80vw);
+  padding: 6px;
+  border: 1px solid #65575c;
+  border-radius: 12px;
+  background: #2e2834;
+  box-shadow: 0 12px 32px #0007;
+}
+.menu[hidden] {
+  display: none;
+}
+.menuItem {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.menuItem:hover,
+.menuItem:focus-visible {
+  background: #3a3340;
+}
+.menuItem:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.menuLabel {
+  flex: 1;
+}
+.badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #3d3a2a;
+  color: #ffb56b;
+  font-size: 0.8125rem;
+}
+.menuDivider {
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid #4c414c;
+}
+.menu .people {
+  padding: 0 10px 6px 38px;
+}
+.moreButton {
+  padding: 0;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.taskMenu {
+  width: 9rem;
 }
 .me p {
   margin: 0;
@@ -162,24 +240,92 @@
     min-height: 6rem;
     --scene-inset: 0px;
   }
+  /* 右上のメニューボタンの分だけ、キャンプの情報を左に寄せる */
+  .campInfo {
+    margin-right: 4.5rem;
+  }
+  .drawerToggle {
+    display: inline-flex;
+    position: absolute;
+    top: 0.75rem;
+    right: 1rem;
+    z-index: 3;
+    align-items: center;
+    padding: 8px;
+    border-color: #65575c;
+    background: #25202b;
+    color: #f4ead8;
+  }
+  /* 板は右からの引き出しにする。閉じているときは画面の外に置く */
   .board {
-    position: relative;
-    inset: auto;
-    flex: 0 1 auto;
-    width: min(40rem, calc(100% - 2rem));
-    max-height: 58%;
-    margin: 0 auto 1rem;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    width: min(24rem, 88%);
     padding: 1rem;
     gap: 0.75rem;
+    border-radius: 1.25rem 0 0 1.25rem;
+    transform: translateX(105%);
+    visibility: hidden;
+    transition: transform 0.25s ease-out, visibility 0.25s;
   }
-  .boardToggle {
+  .boardOpen {
+    transform: none;
+    visibility: visible;
+  }
+  .backdrop {
     display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    background: #0009;
   }
-  .nextTask:not([hidden]) {
-    display: block;
-  }
-  .closed {
+  .desktopOnly {
     display: none;
+  }
+  .board .boardTop .mobileOnly {
+    display: inline-flex;
+  }
+  .drawerMenu {
+    display: grid;
+    gap: 2px;
+    padding-top: 0.75rem;
+    border-top: 1px solid #4c414c;
+  }
+  .drawerMenu .people {
+    padding: 0 10px 6px 38px;
+  }
+  .quickBar {
+    display: grid;
+    flex: 0 0 auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    margin: 0 1rem 1rem;
+    padding: 8px;
+    border: 1px solid #65575c;
+    border-radius: 1rem;
+    background: #25202bf5;
+  }
+  .quickTask {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    text-align: left;
+    cursor: pointer;
+  }
+  .quickTask .check {
+    margin: 8px 11px 8px 4px;
+  }
+  .quickError {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (width < 70rem) and (prefers-reduced-motion: reduce) {
+  .board {
+    transition: none;
   }
 }
 .list {

@@ -16,6 +16,8 @@ import { BUDDY_NAMES, buddyKind } from "@/lib/buddy";
 import type { CompletionAnimation } from "@/lib/scene/timeline";
 import { assignSeats } from "@/lib/scene/seating";
 import { useCampPresence } from "@/lib/useCampPresence";
+import { useDismiss } from "@/lib/useDismiss";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { createTaskApi, type CampState, type Task, type TaskApi, type Today } from "@/lib/tasks";
 import styles from "./TodayPanel.module.css";
 
@@ -27,14 +29,37 @@ const CAMP_REFRESH_MS = 60000;
 function SoundIcon({ on }: { on: boolean }) {
   return <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" />{on ? <path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" /> : <path d="M16 10l5 5M21 10l-5 5" />}</svg>;
 }
+function MenuIcon({ open }: { open: boolean }) {
+  return <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">{open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}</svg>;
+}
+function PeopleIcon() {
+  return <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6" /></svg>;
+}
 function GearIcon() {
   return <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" /><circle cx="12" cy="12" r="6.5" /></svg>;
 }
 
 export function TodayPanel({ api: injectedApi, selfId, nickname, buddy, volumeAmbient = 0.6, volumeSfx = 0.8 }: { api?: TaskApi; selfId: string; nickname?: string; buddy?: string; volumeAmbient?: number; volumeSfx?: number }) {
   const api = useMemo(() => injectedApi ?? createTaskApi(), [injectedApi]);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [peopleOpen, setPeopleOpen] = useState(false);
-  const [boardOpen, setBoardOpen] = useState(false);
+  const [actionsId, setActionsId] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  const closeActions = useCallback(() => setActionsId(null), []);
+  useDismiss(menuRef, menuOpen, closeMenu);
+  useDismiss(actionsRef, actionsId !== null, closeActions);
+  // 一番下の薪でも、開いた操作が板の外に隠れないようにする
+  useEffect(() => {
+    if (actionsId) document.getElementById(`task-actions-${actionsId}`)?.scrollIntoView({ block: "nearest" });
+  }, [actionsId]);
+  // スマホでは板を引き出しにして、焚き火を画面いっぱいに見せる
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const isMobile = useMediaQuery("(width < 70rem)");
+  const drawerRef = useRef<HTMLElement>(null);
+  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+  useDismiss(drawerRef, isMobile && drawerOpen, closeDrawer);
   const [today, setToday] = useState<Today | null>(null);
   const [camp, setCamp] = useState<CampState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -227,6 +252,37 @@ export function TodayPanel({ api: injectedApi, selfId, nickname, buddy, volumeAm
   const canAdd = !reachedDailyLimit && !reachedPendingLimit;
   const showNudge = canAdd && pendingCount >= PENDING_NUDGE_COUNT;
 
+  // ときどき使う操作。パソコンでは右上のメニュー、スマホでは引き出しの下に並べる
+  const menuItems = (prefix: string) => (
+    <>
+    <button type="button" className={styles.menuItem} aria-expanded={peopleOpen}
+      aria-controls={`${prefix}-people`} onClick={() => setPeopleOpen((open) => !open)}>
+      <PeopleIcon /><span className={styles.menuLabel}>焚き火にいる人</span>
+      <span className={styles.badge}>{workingMembers.length}人</span>
+    </button>
+    <ul id={`${prefix}-people`} className={styles.people} hidden={!peopleOpen}>
+      {workingMembers.length === 0 ? <li className={`${styles.person} ${styles.muted}`}>いまは誰もいません。</li> : null}
+      {workingMembers.map((member) => (
+        <li key={member.user_id} className={styles.person}>
+          <span>{member.nickname ?? "名前を整えています"}{member.user_id === selfId ? "（あなた）" : ""}</span>
+          {member.user_id !== selfId && member.nickname ? (
+            <button type="button" className={styles.secondary} aria-label={`${member.nickname}を通報`}
+              onClick={() => { setMenuOpen(false); setDrawerOpen(true); startReport(member.user_id); }}>通報</button>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+    <button type="button" className={styles.menuItem} aria-pressed={audio.enabled} onClick={audio.toggle}>
+      <SoundIcon on={audio.enabled} /><span className={styles.menuLabel}>音</span>
+      <span className={styles.muted}>{audio.enabled ? "オン" : "オフ"}</span>
+    </button>
+    <hr className={styles.menuDivider} />
+    <Link href="/settings" className={styles.menuItem}>
+      <GearIcon /><span className={styles.menuLabel}>設定</span>
+    </Link>
+    </>
+  );
+
   return (
     <div className={styles.layout} style={{ background: `rgb(${audio.time.sky.join(",")})` }}>
       <header className={styles.campInfo}>
@@ -248,20 +304,34 @@ export function TodayPanel({ api: injectedApi, selfId, nickname, buddy, volumeAm
           members={camp.members}
         />
       </div>
-      <aside className={styles.board} aria-label="あなたの薪と操作">
+      <button type="button" className={`${styles.secondary} ${styles.iconButton} ${styles.menuButton} ${styles.drawerToggle}`}
+        aria-label="メニューを開く" aria-expanded={drawerOpen} aria-controls="board-drawer"
+        onClick={() => setDrawerOpen(true)}>
+        <MenuIcon open={false} />
+      </button>
+      {drawerOpen ? <div className={styles.backdrop} aria-hidden="true" /> : null}
+      <aside id="board-drawer" ref={drawerRef} className={`${styles.board} ${drawerOpen ? styles.boardOpen : ""}`}
+        aria-label="あなたの薪と操作" inert={isMobile && !drawerOpen}>
         <div className={styles.boardTop}>
           <div className={styles.me}>
             {nickname ? <p className={styles.myName}>{nickname}</p> : null}
             <p className={styles.muted}>相棒：{BUDDY_NAMES[buddyKind(buddy)]}</p>
           </div>
-          <div className={styles.topActions}>
-            <button type="button" className={`${styles.secondary} ${styles.iconButton}`} aria-pressed={audio.enabled} onClick={audio.toggle}>
-              <SoundIcon on={audio.enabled} />音 {audio.enabled ? "オン" : "オフ"}
+          {/* ときどき使う操作は、メニューにまとめる */}
+          <div className={`${styles.menuWrap} ${styles.desktopOnly}`} ref={menuRef}>
+            <button type="button" className={`${styles.secondary} ${styles.iconButton} ${styles.menuButton}`}
+              aria-label={menuOpen ? "メニューを閉じる" : "メニューを開く"} aria-expanded={menuOpen}
+              aria-controls="board-menu" onClick={() => setMenuOpen((open) => !open)}>
+              <MenuIcon open={menuOpen} />
             </button>
-            <Link href="/settings" className={`${styles.secondary} ${styles.iconButton}`}>
-              <GearIcon />設定
-            </Link>
+            <div id="board-menu" className={styles.menu} hidden={!menuOpen}>
+              {menuItems("menu")}
+            </div>
           </div>
+          <button type="button" className={`${styles.secondary} ${styles.iconButton} ${styles.menuButton} ${styles.mobileOnly}`}
+            aria-label="メニューを閉じる" onClick={closeDrawer}>
+            <MenuIcon open />
+          </button>
         </div>
         <div className={styles.work}>
           {presence.working ? (
@@ -283,37 +353,7 @@ export function TodayPanel({ api: injectedApi, selfId, nickname, buddy, volumeAm
         <div className={styles.boardHeading}>
           <h2>今日のあなたの薪</h2>
           <p>あなたの完了 <strong>{today.completed_count}本</strong></p>
-          <button type="button" className={`${styles.secondary} ${styles.boardToggle}`}
-            aria-expanded={boardOpen} aria-controls="wood-board"
-            onClick={() => setBoardOpen((open) => !open)}>
-            {boardOpen ? "薪をたたむ" : "薪をすべて見る"}
-          </button>
         </div>
-        <div className={styles.nextTask} hidden={boardOpen}>
-          {nextTask ? (
-            <label className={styles.task}>
-              <input type="checkbox" className={styles.check} checked={false} disabled={busy}
-                onChange={() => void handleComplete(nextTask.id)} />
-              <span className={styles.taskText}><span className={styles.muted}>次の1本</span>
-                <span className={styles.taskTitle}>{nextTask.title}</span></span>
-            </label>
-          ) : <p className={styles.muted}>次の薪はありません。「薪をすべて見る」から薪を置けます。</p>}
-        </div>
-        <button type="button" className={styles.secondary} aria-expanded={peopleOpen}
-          aria-controls="camp-people" onClick={() => setPeopleOpen((open) => !open)}>
-          いま焚き火にいる人（{workingMembers.length}人）
-        </button>
-        <ul id="camp-people" className={styles.people} hidden={!peopleOpen}>
-          {workingMembers.map((member) => (
-            <li key={member.user_id} className={styles.person}>
-              <span>{member.nickname ?? "名前を整えています"}{member.user_id === selfId ? "（あなた）" : ""}</span>
-              {member.user_id !== selfId && member.nickname ? (
-                <button type="button" className={styles.secondary} aria-label={`${member.nickname}を通報`}
-                  onClick={() => startReport(member.user_id)}>通報</button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
         {reportTarget ? (
           <div className={styles.undo} role="alertdialog" aria-label="名前の通報">
             <span>
@@ -343,7 +383,7 @@ export function TodayPanel({ api: injectedApi, selfId, nickname, buddy, volumeAm
             <button type="button" className={styles.secondary} disabled={busy} onClick={() => void handleRestore()}>元に戻す</button>
           </div>
         ) : null}
-        <section id="wood-board" className={`${styles.panel} ${boardOpen ? "" : styles.closed}`}>
+        <section id="wood-board" className={styles.panel}>
         {today.tasks.length === 0 ? <p className={styles.muted}>まだ薪は置かれていません。</p> : null}
 
         <ul className={styles.list}>
@@ -377,23 +417,27 @@ export function TodayPanel({ api: injectedApi, selfId, nickname, buddy, volumeAm
                     <span className={styles.taskTitle}>{task.title}</span>
                     <span className={styles.muted}>{task.status === "done" ? "燃えた薪" : "薪"}</span>
                   </div>
-                  <div className={styles.taskActions}>
+                  <div className={styles.menuWrap} ref={actionsId === task.id ? actionsRef : undefined}>
                     <button
                       type="button"
-                      className={styles.secondary}
-                      disabled={busy}
-                      onClick={() => setEditingId(task.id)}
+                      className={`${styles.secondary} ${styles.moreButton}`}
+                      aria-label={`${task.title}の操作`}
+                      aria-expanded={actionsId === task.id}
+                      aria-controls={`task-actions-${task.id}`}
+                      onClick={() => setActionsId((id) => (id === task.id ? null : task.id))}
                     >
-                      編集
+                      <span aria-hidden="true">…</span>
                     </button>
-                    <button
-                      type="button"
-                      className={styles.secondary}
-                      disabled={busy}
-                      onClick={() => void handleDelete(task)}
-                    >
-                      削除
-                    </button>
+                    <div id={`task-actions-${task.id}`} className={`${styles.menu} ${styles.taskMenu}`} hidden={actionsId !== task.id}>
+                      <button type="button" className={styles.menuItem} disabled={busy}
+                        onClick={() => { setActionsId(null); setEditingId(task.id); }}>
+                        編集
+                      </button>
+                      <button type="button" className={styles.menuItem} disabled={busy}
+                        onClick={() => { setActionsId(null); void handleDelete(task); }}>
+                        削除
+                      </button>
+                    </div>
                   </div>
                 </>
               )}
@@ -421,7 +465,33 @@ export function TodayPanel({ api: injectedApi, selfId, nickname, buddy, volumeAm
           <TaskForm submitLabel="薪を置く" disabled={busy} onSubmit={handleCreate} />
         ) : null}
         </section>
+        <nav className={`${styles.drawerMenu} ${styles.mobileOnly}`} aria-label="そのほかの操作">
+          {menuItems("drawer")}
+        </nav>
       </aside>
+      {/* スマホで引き出しを閉じているときに使う、いちばんよく使う操作 */}
+      <div className={styles.quickBar} inert={!isMobile || drawerOpen}>
+        {nextTask ? (
+          <label className={styles.quickTask}>
+            <input type="checkbox" className={styles.check} checked={false} disabled={busy}
+              aria-label={`${nextTask.title}：薪を火へ運ぶ`}
+              onChange={() => void handleComplete(nextTask.id)} />
+            <span className={styles.taskText}><span className={styles.muted}>次の1本</span>
+              <span className={styles.taskTitle}>{nextTask.title}</span></span>
+          </label>
+        ) : (
+          <button type="button" className={`${styles.secondary} ${styles.quickTask}`} onClick={() => setDrawerOpen(true)}>
+            <span className={styles.taskText}><span className={styles.muted}>次の薪はありません</span>
+              <span className={styles.taskTitle}>＋ 薪を置く</span></span>
+          </button>
+        )}
+        {presence.working ? (
+          <button type="button" className={styles.secondary} onClick={presence.stop}>休む</button>
+        ) : (
+          <button type="button" className={styles.primary} onClick={() => void handleStartWork()}>作業を始める</button>
+        )}
+        {error && !drawerOpen ? <p role="alert" className={`${styles.error} ${styles.quickError}`}>{error}</p> : null}
+      </div>
     </div>
   );
 }
